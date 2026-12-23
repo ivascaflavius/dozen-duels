@@ -59,7 +59,7 @@ A single game awards no points, only a win, loss or draw.
 
 ### 3.2 Choosing games
 
-1. In Quick 5 and Ten, each player secretly bans one game or taps **Skip** to ban nothing. Choices are revealed together. If both ban the same game, only that game is removed.† Running out of time counts as Skip.†
+1. In Quick 5 and Ten, each player secretly bans one game or taps **Skip** to ban nothing. Choices are revealed together. If both ban the same game, only that game is removed.† Running out of time counts as Skip.† Bans only happen when enough games would be left to fill the match, so a Ten has none until all 12 games exist.
 2. A coin toss decides who chooses the first game.†
 3. After that, **the loser of the last game chooses**. After a draw, the player behind on points chooses. If points are level too, it's whoever didn't choose last.†
 4. No game is played twice in a series, except in a Playlist.
@@ -238,7 +238,12 @@ js/
   text.js            all wording
   version.js         bump when messages, events or states change shape
   shell/
-    match.js         a run of games: who starts, the tally; later bans, choosing, scoring
+    match.js         a run of games: who starts, the tally, what comes next
+    series.js        the rules of a match of several games: formats, bans, points
+    steps/           what happens between games: ban, choose, throw
+    search.js        look-ahead for the computer in board games
+    touch.js         picking a square, moving a piece
+    demo.js          plays the quick help animations
     session.js       runs the current game; the same for all three modes
     sync.js          the event log of one game
     link.js          keeps two phones the same; reconnecting
@@ -251,7 +256,7 @@ js/
     timer.js  save.js  rng.js  qr.js  dom.js
   games/
     index.js         the list of all games
-    tic-tac-toe/     index.js  rules.js  ai.js  view.js
+    tic-tac-toe/     index.js  rules.js  ai.js  view.js  demo.js
     sea-battle/      ...
 tests/
 ```
@@ -307,6 +312,7 @@ Rules that matter:
 | `SYNC` / `MISSING` | Compare progress after a reconnect, then send what's missing |
 | `SNAPSHOT` | The full match, if one side has lost it |
 | `PAUSE` / `RESUME` / `QUIT` | Match control |
+| `READING` | A player has the quick help open, or has finished with it |
 | `REMATCH` | Guest asks the host for another game |
 | `EMOTE` | One of a fixed set of reactions, sent by number |
 
@@ -369,7 +375,7 @@ Two lessons to keep:
 - Controls are at least 44 px where the board allows it. On denser boards, show a preview before the move counts.
 - Players differ by shape or pattern as well as color.
 - Respect the reduced-motion setting. The game is fully playable with sound and vibration off.
-- Every game has a one-screen "How to play" with a picture, shown the first time.
+- Every game has a quick help card, shown before the game starts (see 5.15).
 - All wording lives in `text.js`, so another language can be added later. Version one is in English.
 
 ### 5.9 Look: the wooden toy box
@@ -453,9 +459,23 @@ A web page can't block Back completely, and Chrome can ignore history entries ad
 - Nothing is sent anywhere automatically.
 - Use these details in stage 1 to log each phone and network combination tried. That log decides the TURN question.
 
+### 5.15 Quick help
+
+Anyone should be able to start a game they've never played after a few seconds of help.
+
+- **One card per game:** a short looping animation and at most three short lines: the goal, what you do on your turn, and how it ends.
+- **The animation** lasts 5 to 8 seconds† and shows a finger making real moves on a small copy of the game's own board. It plays a scripted list of moves through the game's normal rules and view, so there are no videos to download and it can't drift out of date. With reduced motion on, it becomes two or three still pictures.
+- **Before a game:** the card appears the first time you play that game on this phone.† A setting changes this to Always or Never.
+- **Online:** each player sees the card only if their own setting calls for it. The game and its timer start when both have tapped Ready, or after 20 seconds.† The other player sees "Reading the rules…".
+- **Same phone:** one card for both players. **Computer:** it waits until you're ready.
+- **From the main menu:** "How to play" lists all 12 games, and tapping one opens its card with a button to try it against the computer.
+- **From the pause menu:** the card for the current game.
+- Touch games also show the gesture itself: how to hold, aim and flick in Darts, and how to tap in Shooting Gallery.
+- **How it's made:** each game has a `demo.js` with a starting position and a list of moves. A test plays every one through the rules, so a rule change can't leave a wrong demo behind.
+
 ## 6. Screens
 
-1. **Menu:** Play online, Same phone, Computer, Continue match, recent friends, Records, Settings
+1. **Menu:** Play online, Same phone, Computer, Continue match, recent friends, How to play, Records, Settings
 2. **Set up:** format, difficulty or names, game options
 3. **Connect:** show the room code and QR code, enter a code, or wait for a recent friend
 4. **Ban:** all 12 games as tiles, with Confirm and Skip
@@ -465,6 +485,7 @@ A web page can't block Back completely, and Chrome can ignore history entries ad
 8. **Rock Paper Scissors,** when 3.6 calls for it
 9. **Match result:** final score, game-by-game summary, rematch
 10. **Records**
+11. **Quick help:** before a game, from the menu and from the pause menu (see 5.15)
 
 A single game skips 4, 5 and 9. Full Dozen and Playlist skip 4, and Playlist also skips 5.
 
@@ -484,13 +505,15 @@ A single game skips 4, 5 and 9. Full Dozen and Playlist skip 4, and Playlist als
 |---|---|---|
 | **1. Prove it** | Shell, all three modes, single-game format, Rock Paper Scissors, Tic-Tac-Toe, Sea Battle, QR code, message checks, connection details, automatic tests and publishing, back button, screen kept awake, pull-to-refresh off | Two real phones on **different mobile networks** finish both games, including after one switches apps and after one reloads. Pressing Back never loses a match |
 | **2. The match** | Four in a Row, Dots and Boxes, Pig, Memory Match, Quick 5, scoring, choosing, Surprise me, playing again without a code, basic sounds, first version of the toy box look | A Quick 5 plays from start to finish in all three modes. Bans stay off, since only six games exist |
-| **3. Depth** | Reversi, Checkers, Nine Men's Morris, Dominoes, bans, Ten, Playlist | Ten games work, and Hard clearly beats Easy in simulated matches of each |
+| **3. Depth** | Reversi, Checkers, Nine Men's Morris, Dominoes, bans, Ten, Playlist, quick help (5.15) | Ten games work, and Hard clearly beats Easy in simulated matches of each |
 | **4. Touch** | Darts, Shooting Gallery, Full Dozen | Both feel fair and meet the 5.11 targets on one iPhone and one Android phone, and a Full Dozen can be completed |
-| **5. Finish** | Records with backup, undo, daily challenge, How to play, installing, offline play and updates, music, final art | Installs and plays offline. An update arriving mid-match doesn't interrupt it. Someone new can start a match without help |
+| **5. Finish** | Records with backup, undo, daily challenge, installing, offline play and updates, music, final art | Installs and plays offline. An update arriving mid-match doesn't interrupt it. Someone new can start a match without help |
 
 **Stage 1 so far:** everything in its row is built. Automated tests cover the rules, reconnecting and message checks, and a real connection worked between two browser windows on one computer. The phone tests in the last column still have to be done.
 
 **Stage 2 so far:** everything in its row is built. Automated tests play 300 whole random Quick 5 matches, and full ones were played in a browser against the computer and online between two windows. On one phone, three games in a row were played in the browser, not a whole match. The sounds have not been judged by ear.
+
+**Stage 3 so far:** everything in its row is built, including quick help, which moved here from stage 5 because these are the games people are least likely to know. In simulated matches Hard beat Easy 20 out of 20 times in Reversi, Checkers and Nine Men's Morris, and 394 out of 600 (66%) in Dominoes, where the draw matters a lot. Whole matches were played in a browser: a Quick 5 with bans and a Ten against the computer, a playlist on one phone, and a playlist online between two windows. Not yet tried on a real phone.
 
 **What we learned about connecting (December 2026):**
 - Browsers hide a phone's local address behind a temporary name. On the network tested, a name more than about two minutes old could no longer be found, and going through the router's public address failed too. So each connection now runs in a hidden frame of its own, which gets a fresh name.
@@ -498,7 +521,7 @@ A single game skips 4, 5 and 9. Full Dozen and Playlist skip 4, and Playlist als
 - Two of Trystero's four default matchmaking servers were down. The app lists three that work in `network.js`; check them now and then.
 - A first try between a MacBook and a Galaxy S25 Ultra on the same Wi-Fi failed, on the stage 1 version. The cause isn't known yet. If it still fails, that is a strong case for a TURN relay.
 
-**Early experiment, built in stage 2 as `experiments/darts.html`:** a rough, throwaway Darts throw on a real phone. Whether the aim and flick feel good is the biggest unknown among the games. If it doesn't work after a few tries, change the control or swap the game before stage 4.
+**Early experiment, built in stage 2 as `experiments/darts.html`:** a rough, throwaway Darts throw on a real phone. Whether the aim and flick feel good is the biggest unknown among the games. If it doesn't work after a few tries, change the control or swap the game before stage 4. First verdict: good overall, but the angle and power need to be visible, the dart should stay in view while held, and the throw needs a better animation. The second version adds those, plus a third way to throw, pulling back and letting go.
 
 Stop after stage 2 and play it with a few people. If they don't ask for a rematch, fix that before adding games.
 

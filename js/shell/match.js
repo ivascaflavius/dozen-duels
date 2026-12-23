@@ -3,23 +3,33 @@
 // through steps, each with its own event log:
 //
 //   single:  game
-//   quick5:  choose > game > choose > ... > choose > starter > game (> decider)
+//   quick5:  ban > choose > game > choose > ... > choose > starter > game (> decider)
+//   ten:     the same, without 'ban' while there are too few games for it
+//   playlist: game > game > ... > starter > game (> decider)
 //
-// 'choose' is picking the next game. 'starter' and 'decider' are Rock Paper
+// 'ban' is each player ruling out a game. 'choose' is picking the next one. 'starter' and 'decider' are Rock Paper
 // Scissors: who starts the final game, and who wins if points end level.
 
 import { GameLog, other } from './sync.js';
 import { GAMES, getGame } from '../games/index.js';
 import { randomText } from './rng.js';
-import { FORMATS, standing, nextChooser, availableGames, pointsFor } from './series.js';
+import { FORMATS, standing, nextChooser, availableGames, pointsFor, hasBans } from './series.js';
 
 // Carried from step to step and saved. `gameNumber` counts steps.
 // `gameId` is what runs in this step, `pick` the game chosen for the next.
+// `bans` lists the games ruled out, `playlist` the games in order for that format.
 // `tally` counts earlier games (single) or earlier matches (series).
 const FIELDS = ['id', 'mode', 'format', 'level', 'names', 'tally', 'gameNumber', 'kind', 'gameId', 'starter', 'options',
-  'firstStarter', 'firstChooser', 'chooser', 'pick', 'history'];
+  'firstStarter', 'firstChooser', 'chooser', 'pick', 'history', 'bans', 'playlist'];
 
 const toss = (random) => (random() < 0.5 ? 'host' : 'guest');
+
+// What a match opens with, so its code can be loaded first.
+export const openingStep = ({ format, gameId = null, playlist = null }) => {
+  if (format === 'single') return gameId;
+  if (format === 'playlist') return playlist[0];
+  return hasBans(format, GAMES) ? 'ban' : 'choose';
+};
 const gaveUp = (forfeit) => (forfeit && forfeit.reason !== 'timeouts' ? forfeit : null);
 
 export class Match {
@@ -28,23 +38,26 @@ export class Match {
     this.log = log;
   }
 
-  // The first step. Its code must be loaded: `gameId`, or 'choose' for a series.
-  static create({ mode, format = 'single', gameId = null, level = null, options = {}, names, random = Math.random }) {
+  // The first step. Its code, from openingStep(), must be loaded.
+  static create({ mode, format = 'single', gameId = null, playlist = null, level = null, options = {}, names, random = Math.random }) {
     const setup = { id: randomText(16), mode, format, level, names, tally: { host: 0, guest: 0, draw: 0 }, gameNumber: 0 };
-    return Match.start(Match.#opening(setup, { gameId, options, starter: toss(random) }, random), random);
+    return Match.start(Match.#opening(setup, { gameId, options, playlist, starter: toss(random) }, random), random);
   }
 
-  static #opening(setup, { gameId, options, starter }, random) {
-    const base = { ...setup, gameNumber: setup.gameNumber + 1, history: [], firstStarter: starter, pick: null, chooser: null };
+  static #opening(setup, { gameId, options, playlist, starter }, random) {
+    const base = { ...setup, gameNumber: setup.gameNumber + 1, history: [], bans: [], playlist: null, firstStarter: starter, pick: null, chooser: null };
+    const first = openingStep({ format: setup.format, gameId, playlist });
     if (setup.format === 'single') return { ...base, kind: 'game', gameId, options, starter, firstChooser: null };
+    if (setup.format === 'playlist') return { ...base, kind: 'game', gameId: first, options: {}, starter, playlist, firstChooser: null };
     const chooser = toss(random);
-    return { ...base, kind: 'choose', gameId: 'choose', options: {}, starter: chooser, chooser, firstChooser: chooser };
+    return { ...base, kind: first, gameId: first, options: {}, starter: chooser, chooser, firstChooser: chooser };
   }
 
   static start(setup, random = Math.random) {
     const rules = getGame(setup.gameId);
     const options = {
-      choose: () => ({ available: availableGames(setup.history, setup.format, GAMES) }),
+      ban: () => ({ games: GAMES.map((g) => g.id) }),
+      choose: () => ({ available: availableGames(setup.history, setup.format, GAMES, setup.bans) }),
       starter: () => ({ target: 1 }),
       decider: () => ({ target: 2 }),
       game: () => ({ ...setup.options, samePhone: setup.mode === 'local' }),
@@ -58,7 +71,7 @@ export class Match {
 
   get isSeries() { return this.format !== 'single'; }
 
-  get games() { return FORMATS[this.format].games; }
+  get games() { return this.playlist ? this.playlist.length : FORMATS[this.format].games; }
 
   // Finished games, including this one if it's over.
   results() {
@@ -103,6 +116,9 @@ export class Match {
   // Set once the last game has ended with points level.
   get needsDecider() { return this.isSeries && this.kind === 'game' && standing(this.results(), this.games).level; }
 
+  // The next game of a playlist, if this one isn't the last.
+  get nextUp() { return this.playlist?.[this.results().length] || null; }
+
   // Who chooses after this game.
   get nextChooser() { return nextChooser(this.results(), this.games, this.firstChooser); }
 
@@ -113,24 +129,30 @@ export class Match {
     if (!this.isSeries || !outcome || this.finished()) return null;
     const setup = { ...this.#fields(), gameNumber: this.gameNumber + 1, options: {}, history: this.results(), pick: null };
     const game = (gameId, starter) => ({ ...setup, kind: 'game', gameId, starter });
-    if (this.kind === 'choose') {
-      const { picked } = this.state;
-      if (!this.isFinal) return game(picked, this.history.length % 2 ? other(this.firstStarter) : this.firstStarter);
+    // What follows once the next game is known. It will be number `index`, from 0.
+    const lead = (picked, index) => {
+      if (index < this.games - 1) return game(picked, index % 2 ? other(this.firstStarter) : this.firstStarter);
       if (this.mode === 'local') return game(picked, toss(random)); // no passing back and forth for this
-      return { ...setup, kind: 'starter', gameId: 'throw', starter: this.chooser, pick: picked };
+      return { ...setup, kind: 'starter', gameId: 'throw', starter: this.chooser || this.firstStarter, pick: picked };
+    };
+    if (this.kind === 'ban') {
+      const bans = [...new Set(Object.values(this.state.picks))].filter((id) => GAMES.some((g) => g.id === id));
+      return { ...setup, kind: 'choose', gameId: 'choose', starter: this.chooser, bans };
     }
+    if (this.kind === 'choose') return lead(this.state.picked, this.history.length);
     if (this.kind === 'starter') return game(this.pick, outcome.winner);
-    if (this.needsDecider) return { ...setup, kind: 'decider', gameId: 'throw', starter: this.nextChooser };
+    if (this.needsDecider) return { ...setup, kind: 'decider', gameId: 'throw', starter: this.playlist ? this.firstStarter : this.nextChooser };
+    if (this.playlist) return lead(this.nextUp, setup.history.length);
     const chooser = this.nextChooser;
     return { ...setup, kind: 'choose', gameId: 'choose', starter: chooser, chooser };
   }
 
   // The setup for playing again once finished: the same, or something else.
-  planAgain({ format = this.format, gameId = this.gameId, options = this.options } = {}, random = Math.random) {
+  planAgain({ format = this.format, gameId = this.gameId, options = this.options, playlist = this.playlist } = {}, random = Math.random) {
     // Wins only add up between matches of the same kind.
     const same = (format === 'single') === !this.isSeries;
     const setup = { ...this.#fields(), format, tally: same ? this.totals() : { host: 0, guest: 0, draw: 0 } };
-    return Match.#opening(setup, { gameId, options, starter: other(this.firstStarter) }, random);
+    return Match.#opening(setup, { gameId, options, playlist, starter: other(this.firstStarter) }, random);
   }
 
   #fields() { return Object.fromEntries(FIELDS.map((field) => [field, this[field]])); }
@@ -144,9 +166,12 @@ export class Match {
     try {
       const rules = getGame(snapshot.gameId);
       const isGame = GAMES.some((g) => g.id === snapshot.gameId);
-      const fits = { game: isGame, choose: snapshot.gameId === 'choose', starter: snapshot.gameId === 'throw' && !!snapshot.pick, decider: snapshot.gameId === 'throw' };
-      if (!rules || !fits[snapshot.kind] || (snapshot.format === 'single' && snapshot.kind !== 'game')) return null;
-      if (snapshot.history.length >= FORMATS[snapshot.format].games + (snapshot.kind === 'decider' ? 1 : 0)) return null;
+      const fits = { game: isGame, ban: snapshot.gameId === 'ban', choose: snapshot.gameId === 'choose', starter: snapshot.gameId === 'throw' && !!snapshot.pick, decider: snapshot.gameId === 'throw' };
+      const { format, kind, history, playlist } = snapshot;
+      if (!rules || !fits[kind] || (format === 'single' && kind !== 'game') || (format === 'playlist') !== !!playlist) return null;
+      if (playlist && (kind === 'choose' || kind === 'ban' || (kind === 'game' && playlist[history.length] !== snapshot.gameId))) return null;
+      if (kind === 'ban' && (history.length || !FORMATS[format].bans)) return null;
+      if (history.length >= (playlist ? playlist.length : FORMATS[format].games) + (kind === 'decider' ? 1 : 0)) return null;
       if (!rules.isValidState(snapshot.initial) || snapshot.initial.starter !== snapshot.starter) return null;
       const log = GameLog.replay(rules, snapshot.initial, snapshot.entries);
       return log && new Match(snapshot, log);

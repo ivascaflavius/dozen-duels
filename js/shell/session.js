@@ -12,14 +12,17 @@ const COMPUTER_PAUSE_MS = 700;
 const PASS_DELAY_MS = 1500; // time to see your last move before the cover
 const DECISION_SECONDS = 30;
 // Steps that lead straight on, once there's been time to see how they ended.
-const LEADS_ON_MS = { choose: 1300, starter: 2200 };
+const READING_LIMIT_MS = 20000; // online, so nobody waits for long
+const LEADS_ON_MS = { ban: 2600, choose: 1300, starter: 2200 };
 
 export class Session {
-  // callbacks: { onChange(), onTick(time | null), save(match) }
+  // callbacks: { onChange(), onTick(time | null), save(match), needsHelp(gameId)? }
   constructor({ match, link = null, timerOn = false, random = Math.random }, callbacks) {
     Object.assign(this, { link, timerOn, random, callbacks });
     this.localMatch = match;
     this.paused = false;
+    this.reading = false; // the quick help before a game is up
+    this.helpFor = null; // the step it was last considered for
     this.viewer = this.mode === 'computer' ? 'host' : link ? link.seat : null;
     this.cover = null; // the seat the phone is being passed to
     this.countdown = new Countdown((time) => callbacks.onTick(time));
@@ -35,7 +38,7 @@ export class Session {
   get connected() { return !this.link || this.link.status === 'connected'; }
 
   // Nothing should move while either player is away.
-  get stopped() { return this.paused || !this.connected || !!this.link?.opponentPaused; }
+  get stopped() { return this.paused || this.reading || !this.connected || !!this.link?.opponentPaused || !!this.link?.opponentReading; }
 
   canAct() {
     return !this.stopped && !this.cover && !!this.viewer && this.match.log.activeSeats().includes(this.viewer);
@@ -54,6 +57,28 @@ export class Session {
     this.paused = paused;
     this.link?.setPaused(paused);
     this.update();
+  }
+
+  doneReading() {
+    clearTimeout(this.readingTimer);
+    if (!this.reading) return;
+    this.reading = false;
+    this.link?.setReading(false);
+    this.update();
+  }
+
+  // Quick help comes up before a game's first move, if this player wants it.
+  #considerHelp() {
+    const { id, gameNumber, kind, gameId, log } = this.match;
+    const step = `${id}:${gameNumber}`;
+    if (this.helpFor === step) return;
+    this.helpFor = step;
+    clearTimeout(this.readingTimer);
+    const wanted = kind === 'game' && !log.entries.length && !this.outcome && !!this.callbacks.needsHelp?.(gameId);
+    if (wanted === this.reading) return;
+    this.reading = wanted;
+    this.link?.setReading(wanted);
+    if (wanted && this.link) this.readingTimer = setTimeout(() => this.doneReading(), READING_LIMIT_MS);
   }
 
   acceptCover() {
@@ -119,6 +144,7 @@ export class Session {
   update() {
     if (this.closed || !this.match) return;
     this.callbacks.save(this.match);
+    this.#considerHelp();
     if (this.mode === 'local') this.#seatNext();
     if (this.mode === 'computer') this.#runComputer();
     this.#runTimer();
@@ -131,6 +157,7 @@ export class Session {
     clearTimeout(this.computerTimer);
     clearTimeout(this.passTimer);
     clearTimeout(this.leadTimer);
+    clearTimeout(this.readingTimer);
     this.countdown.clear();
   }
 

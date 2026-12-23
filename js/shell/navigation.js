@@ -6,7 +6,7 @@
 // What Back should do. Pure, so every screen can be tested.
 export function backAction({ screen, dialog }) {
   if (dialog === 'pause') return 'resume';
-  if (dialog === 'cover' || dialog === 'waiting') return 'pause'; // can't be closed, but can be left
+  if (dialog === 'cover' || dialog === 'waiting' || dialog === 'rules') return 'pause'; // can't be closed, but can be left
   if (dialog === 'result') return 'leave-result';
   if (dialog) return 'close-dialog';
   if (screen === 'game') return 'pause';

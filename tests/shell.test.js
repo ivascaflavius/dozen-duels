@@ -69,6 +69,18 @@ test('the turn timer plays for you, and holds while paused', (t) => {
   s.close();
 });
 
+test('quick help holds the game, the computer and the cover until it is read', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
+  const s = new Session({ match: Match.create({ mode: 'computer', gameId: 'sea-battle', level: 'easy', names: { host: 'A', guest: 'B' } }) }, { ...callbacks, needsHelp: (id) => id === 'sea-battle' });
+  s.update();
+  t.mock.timers.tick(60000);
+  assert.deepEqual([s.reading, s.canAct(), s.match.log.entries.length], [true, false, 0]);
+  s.doneReading();
+  s.update();
+  assert.deepEqual([s.reading, s.canAct()], [false, true]);
+  s.close();
+});
+
 test('a rematch swaps who starts and keeps the tally', async () => {
   const s = session('local', 'tic-tac-toe');
   const { starter } = s.match;

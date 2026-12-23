@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { standing, nextChooser, availableGames, pointsFor } from '../js/shell/series.js';
+import { standing, nextChooser, availableGames, pointsFor, hasBans } from '../js/shell/series.js';
 import { Match } from '../js/shell/match.js';
 import { Session } from '../js/shell/session.js';
 import { GAMES, STEPS, loadGame } from '../js/games/index.js';
@@ -39,16 +39,15 @@ test('no repeats, and one Strategy game at most in a Quick 5', () => {
 });
 
 // Plays a whole match with random moves, moving straight on between steps.
-function playMatch(mode, seed, force = null) {
+function playMatch(mode, seed, { format = 'quick5', playlist = null } = {}) {
   const random = seededRandom(seed);
-  let match = Match.create({ mode, format: 'quick5', names: { host: 'A', guest: 'B' }, random });
+  let match = Match.create({ mode, format, playlist, names: { host: 'A', guest: 'B' }, random });
   const steps = [];
   while (!match.finished()) {
     while (!match.log.outcome()) {
       const seat = pickOne(match.log.activeSeats(), random);
-      const quit = force && match.kind === 'game' && force[match.history.length] === seat;
-      const move = match.rules.timeoutMove(match.state, seat, random);
-      assert.ok(match.log.play(seat, match.rules.prepare(match.state, seat, move, random), quit));
+      const move = match.kind === 'ban' ? pickOne(match.rules.legalMoves(match.state, seat), random) : match.rules.timeoutMove(match.state, seat, random);
+      assert.ok(match.log.play(seat, match.rules.prepare(match.state, seat, move, random)));
     }
     steps.push(match);
     const again = Match.fromSnapshot(parseSnapshot(JSON.parse(JSON.stringify(match.toSnapshot()))));
@@ -88,6 +87,59 @@ test('whole random matches follow the rules from start to finish', () => {
   assert.ok(deciders > 0 && early > 0, `deciders ${deciders}, early ${early}`);
 });
 
+test('a ban keeps a game out for the whole match, and two for the same remove one', () => {
+  const sizes = new Set();
+  for (let i = 0; i < 60; i++) {
+    const { steps } = playMatch('online', `b${i}`);
+    const picks = Object.values(steps[0].state.picks).filter((id) => id !== 'skip');
+    const { bans } = steps[1];
+    assert.equal(steps[0].kind, 'ban');
+    assert.deepEqual([...bans].sort(), [...new Set(picks)].sort());
+    sizes.add(`${picks.length}${bans.length}`);
+    for (const step of steps.slice(1)) {
+      assert.deepEqual(step.bans, bans);
+      if (step.kind === 'choose') assert.ok(!step.state.available.some((id) => bans.includes(id)));
+      assert.ok(!bans.includes(step.gameId));
+    }
+  }
+  assert.ok(sizes.has('22') && sizes.has('11'), [...sizes].join());
+});
+
+test('bans wait until enough games would be left', () => {
+  const list = (n) => Array.from({ length: n }, (_, i) => ({ id: `g${i}` }));
+  assert.deepEqual([hasBans('quick5', GAMES), hasBans('ten', list(11)), hasBans('ten', list(12)), hasBans('single', GAMES)], [true, false, true, false]);
+});
+
+test('a Ten plays ten different games', () => {
+  let full = 0;
+  for (let i = 0; i < 20; i++) {
+    const { match, steps } = playMatch(i % 2 ? 'online' : 'local', `ten${i}`, { format: 'ten' });
+    const games = steps.filter((s) => s.kind === 'game').map((s) => s.gameId);
+    assert.ok(match.finished());
+    assert.equal(new Set(games).size, games.length);
+    if (games.length === 10) full++;
+  }
+  assert.ok(full > 0);
+});
+
+test('a Playlist keeps its order, allows repeats and never asks anyone to choose', () => {
+  const playlist = ['pig', 'pig', 'dominoes', 'reversi', 'memory-match'];
+  let deciders = 0;
+  for (let i = 0; i < 80; i++) {
+    const { match, steps } = playMatch(i % 2 ? 'online' : 'local', `p${i}`, { format: 'playlist', playlist });
+    const games = steps.filter((s) => s.kind === 'game');
+    assert.ok(match.finished());
+    assert.deepEqual(games.map((s) => s.gameId), playlist.slice(0, games.length));
+    assert.ok(steps.every((s) => !['ban', 'choose'].includes(s.kind)));
+    if (steps.at(-1).kind === 'decider') deciders++;
+    assert.deepEqual(Match.start(match.planAgain()).playlist, playlist);
+  }
+  assert.ok(deciders > 0);
+  const { match } = playMatch('online', 'pp', { format: 'playlist', playlist });
+  const quick5 = match.planAgain({ format: 'quick5' });
+  assert.deepEqual([quick5.playlist, quick5.kind], [null, 'ban']);
+});
+
 test('leaving loses the whole match, even between games', () => {
   const random = seededRandom('q');
   const choosing = Match.create({ mode: 'online', format: 'quick5', names: { host: 'A', guest: 'B' }, random });
@@ -107,7 +159,7 @@ test('playing again swaps who starts and adds up wins of the same kind', () => {
   const again = Match.start(match.planAgain());
   assert.notEqual(again.firstStarter, match.firstStarter);
   assert.equal(again.tally.host + again.tally.guest, 1);
-  assert.deepEqual([again.kind, again.history.length], ['choose', 0]);
+  assert.deepEqual([again.kind, again.history.length, again.bans], ['ban', 0, []]);
   const single = Match.start(match.planAgain({ format: 'single', gameId: 'pig', options: {} }));
   assert.deepEqual([single.gameId, single.tally.host + single.tally.guest], ['pig', 0]);
 });
@@ -116,10 +168,10 @@ test('impossible series snapshots are refused', () => {
   const { steps } = playMatch('online', 'm7');
   const snapshot = steps[0].toSnapshot();
   assert.ok(parseSnapshot(snapshot));
-  for (const bad of [{ format: 'nope' }, { kind: 'nope' }, { history: [{}] }, { history: Array(13).fill({ gameId: 'pig', winner: 'host', chooser: 'host' }) }, { firstChooser: null }]) {
+  for (const bad of [{ format: 'nope' }, { kind: 'nope' }, { history: [{}] }, { bans: ['nope'] }, { bans: null }, { format: 'playlist', playlist: ['pig'] }, { history: Array(13).fill({ gameId: 'pig', winner: 'host', chooser: 'host' }) }, { firstChooser: null }]) {
     assert.equal(parseSnapshot({ ...snapshot, ...bad }), null);
   }
-  for (const bad of [{ kind: 'game' }, { format: 'single' }, { history: Array(5).fill({ gameId: 'pig', winner: 'host', chooser: 'host' }) }]) {
+  for (const bad of [{ kind: 'game' }, { kind: 'choose' }, { format: 'single' }, { format: 'playlist', playlist: ['pig', 'pig'], history: [] }, { history: Array(5).fill({ gameId: 'pig', winner: 'host', chooser: 'host' }) }]) {
     assert.equal(Match.fromSnapshot(parseSnapshot({ ...snapshot, ...bad })), null);
   }
 });
@@ -140,7 +192,7 @@ test('against the computer, a Quick 5 runs itself between games', async (t) => {
     await Promise.resolve(); await Promise.resolve(); await Promise.resolve();
   }
   assert.ok(session.match.finished(), 'never finished');
-  assert.ok(kinds.has('choose') && kinds.has('game'));
+  assert.ok(kinds.has('ban') && kinds.has('choose') && kinds.has('game'));
   session.close();
 });
 
@@ -175,5 +227,31 @@ test('online, both phones play a whole Quick 5 in step, with the guest asking to
   // Entries made at the same moment may be logged in either order.
   const summary = ({ match }) => [match.state, match.history, match.kind, match.score(), match.finished(), match.log.counts];
   assert.deepEqual(summary(guest), summary(host));
+  Object.values(sessions).forEach((s) => s.close());
+});
+
+test('online, a game waits while either player reads the rules, but not for long', async (t) => {
+  const room = new FakeRoom();
+  const sessions = {};
+  const quiet = { onTick() {}, save() {}, onChange() {} };
+  const open = async (role, id) => {
+    const link = await openLink(room, role, id, { game: 'tic-tac-toe' });
+    link.handlers.onChange = () => sessions[role]?.update();
+    return link;
+  };
+  const host = await open('host', 'Ana');
+  const guest = await open('guest', 'Bo');
+  await settle();
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  sessions.host = new Session({ link: host }, { ...quiet, needsHelp: () => true });
+  sessions.guest = new Session({ link: guest }, { ...quiet, needsHelp: () => false });
+  Object.values(sessions).forEach((s) => s.update());
+  await settle();
+  assert.deepEqual([sessions.host.reading, guest.opponentReading, sessions.guest.reading], [true, true, false]);
+  assert.ok(!sessions.host.canAct() && !sessions.guest.canAct());
+  t.mock.timers.tick(20000);
+  await settle();
+  assert.deepEqual([sessions.host.reading, guest.opponentReading], [false, false]);
+  assert.ok(sessions.host.canAct() || sessions.guest.canAct());
   Object.values(sessions).forEach((s) => s.close());
 });

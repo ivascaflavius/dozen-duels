@@ -19,6 +19,7 @@ export const T = {
     join: 'Join online',
     local: 'Same phone',
     computer: 'Play the computer',
+    help: 'How to play',
     settings: 'Settings',
   },
 
@@ -26,9 +27,41 @@ export const T = {
     'tic-tac-toe': { name: 'Tic-Tac-Toe', how: 'Three in a row wins a round. Best of three.' },
     'four-in-a-row': { name: 'Four in a Row', how: 'Drop discs. Four in a line wins.' },
     'dots-and-boxes': { name: 'Dots and Boxes', how: 'Close a box to claim it and go again.' },
+    'nine-mens-morris': { name: 'Nine Men’s Morris', how: 'Three in a line takes a rival piece.' },
+    reversi: { name: 'Reversi', how: 'Trap rival discs to flip them. Most discs wins.' },
+    checkers: { name: 'Checkers', how: 'Jump over rival pieces to take them all.' },
     pig: { name: 'Pig', how: 'Roll, then bank before you hit a 1. First to 50.' },
     'memory-match': { name: 'Memory Match', how: 'Find the most pairs. A match goes again.' },
+    dominoes: { name: 'Dominoes', how: 'Match the ends. First to run out of tiles wins.' },
     'sea-battle': { name: 'Sea Battle', how: 'Sink all four ships. A hit shoots again.' },
+  },
+
+  help: {
+    title: 'How to play',
+    pick: 'Pick a game to see how it works.',
+    ready: 'I’m ready',
+    done: 'Got it',
+    try: 'Try it against the computer',
+    another: 'Other games',
+    soon: 'The game starts when you’re both ready.',
+    reading: (name) => `${name} is reading the rules…`,
+    readingHint: 'This won’t take long.',
+    setting: 'Show how to play before a game',
+    settings: { first: 'First time', always: 'Always', never: 'Never' },
+    // The goal, what you do on your turn, and how it ends.
+    lines: {
+      'tic-tac-toe': ['Get three of your marks in a row.', 'Tap a square. You only keep three marks, so a fourth makes your oldest one vanish.', 'Best of three rounds.'],
+      'tic-tac-toe-classic': ['Get three of your marks in a row.', 'Tap a free square to place your mark.', 'Best of three rounds.'],
+      'four-in-a-row': ['Get four discs in a line: across, up or slanted.', 'Slide to a column and let go to drop a disc.', 'A full board is a draw.'],
+      'dots-and-boxes': ['Close the most boxes.', 'Tap between two dots to draw a line. Close a box and you go again.', 'It ends when every line is drawn.'],
+      'nine-mens-morris': ['Take the other side’s pieces by getting three in a line.', 'Place your nine pieces, then slide them along the lines. With only three left, yours can fly anywhere.', 'You lose with two pieces left, or no move.'],
+      reversi: ['Have the most discs at the end.', 'Place a disc so rival discs are trapped between two of yours. They all flip.', 'It ends when nobody can move.'],
+      checkers: ['Take every rival piece, or leave them no move.', 'Move one step forward, slanted. Jump over a rival to take it. If you can jump, you must.', 'Reach the far side for a king, which also moves backward.'],
+      pig: ['Be first to 50 points.', 'Roll as often as you like to build up points, then bank them.', 'Roll a 1 and you lose what you haven’t banked.'],
+      'memory-match': ['Find the most pairs.', 'Turn over two cards. If they match you keep them and go again.', 'It ends when every pair is found.'],
+      dominoes: ['Be first to play all your tiles.', 'Play a tile that matches either end of the line. If nothing fits, draw until something does.', 'If nobody can play, the fewest spots left wins.'],
+      'sea-battle': ['Sink all four rival ships.', 'Place your ships, then tap a square to fire. A hit fires again.', 'First to sink the whole fleet wins.'],
+    },
   },
 
   setup: {
@@ -36,8 +69,17 @@ export const T = {
     local: 'Same phone',
     host: 'Host a game',
     format: 'Match',
-    formats: { quick5: 'Quick 5', single: 'Single game' },
-    quick5Hint: 'Five different games. The loser chooses the next one, and the last counts double.',
+    formats: { single: 'Single', quick5: 'Quick 5', ten: 'Ten', playlist: 'Playlist' },
+    formatHints: {
+      quick5: 'You each ban a game in secret, then play five. The loser chooses the next one, and the last counts double.',
+      ten: 'Ten different games. The loser chooses the next one, and the last counts double.',
+      playlist: 'Your own list, played in order. The last game counts double.',
+    },
+    playlist: 'Your playlist',
+    playlistEmpty: (min, max) => `Tap games to add them, ${min} to ${max} in all. Repeats are fine.`,
+    playlistRemove: (n, game) => `Remove game ${n}, ${game}`,
+    playlistNote: 'Tap a game in the list to take it off.',
+    clear: 'Clear',
     game: 'Game',
     level: 'Difficulty',
     levels: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
@@ -94,12 +136,14 @@ export const T = {
     double: 'Double points',
     youChoose: 'You choose the next game',
     chooses: (name) => `${name} chooses the next game`,
+    ban: 'Ban a game',
     starter: 'Who starts the final?',
     decider: 'Tiebreaker',
     points: (n) => (n === 1 ? '+1 point' : `+${n} points`),
     each: (n) => (n === 1 ? '+1 point each' : `+${n} points each`),
     nextYou: 'You choose next.',
     next: (name) => `${name} chooses next.`,
+    upNext: (game) => `Next: ${game}`,
     level: 'Level on points! Rock, paper, scissors decides it.',
     continue: 'Continue',
     winYou: 'You win the match!',
@@ -108,6 +152,15 @@ export const T = {
     byDecider: 'Settled by rock, paper, scissors.',
     drawn: 'Draw',
     matches: (a, x, y, b) => `Matches: ${a} ${x} – ${y} ${b}`,
+  },
+
+  ban: {
+    skip: 'Ban nothing',
+    confirm: 'Ban it',
+    banned: 'Banned',
+    waiting: 'Locked in. Waiting for the other pick…',
+    picked: (name, game) => `${name} banned ${game}.`,
+    nothing: (name) => `${name} banned nothing.`,
   },
 
   choose: {
@@ -163,7 +216,7 @@ export const T = {
     youLose: 'You lose',
     wins: (name) => `${name} wins!`,
     draw: 'It’s a draw',
-    detail: { 'tic-tac-toe': 'Rounds', 'dots-and-boxes': 'Boxes', 'memory-match': 'Pairs', pig: 'Points' },
+    detail: { 'tic-tac-toe': 'Rounds', 'dots-and-boxes': 'Boxes', 'memory-match': 'Pairs', pig: 'Points', reversi: 'Discs', dominoes: 'Pips left' },
     forfeit: {
       quit: (name) => `${name} left the match.`,
       claim: (name) => `${name} didn’t come back.`,
@@ -234,6 +287,38 @@ export const T = {
     bust: (name, n) => (n ? `${name} rolled a 1 and lost ${n}!` : `${name} rolled a 1!`),
     banked: (name, n) => `${name} banked ${n}.`,
     lastChance: (name) => (name === 'You' ? 'This is your last turn!' : `Last turn for ${name}!`),
+  },
+
+  reversi: {
+    square: (n, owner) => `${n}, ${owner || 'empty'}`,
+    passed: (name) => (name === 'You' ? 'You have no move, so you miss a turn.' : `${name} has no move and misses a turn.`),
+  },
+
+  checkers: {
+    square: (n, owner, king) => `${n}, ${owner ? `${owner}${king ? ', king' : ''}` : 'empty'}`,
+    must: 'You have to capture.',
+    again: 'Keep jumping!',
+  },
+
+  morris: {
+    point: (n, owner) => `Point ${n}, ${owner || 'empty'}`,
+    left: (name, n) => `${name}: ${n} left to place`,
+    place: (n) => `Place a piece. ${n} left.`,
+    slide: 'Slide a piece along a line.',
+    fly: 'Down to three, so your pieces can fly anywhere.',
+    take: 'Three in a line! Take a rival piece.',
+    taking: (name) => `${name} made three in a line.`,
+  },
+
+  dominoes: {
+    counts: (name, n, stock) => `${name}: ${n === 1 ? '1 tile' : `${n} tiles`} · Stock: ${stock}`,
+    tile: (a, b) => `${a} and ${b}`,
+    first: 'Play any tile to begin.',
+    which: 'It fits both ends. Tap where it goes.',
+    end: { left: 'First end', right: 'Second end' },
+    draw: (n) => `Nothing fits. Draw (${n} left)`,
+    drew: (name, n) => `${name} drew ${n === 1 ? '1 tile' : `${n} tiles`}.`,
+    passed: (name) => (name === 'You' ? 'You can’t play, so you pass.' : `${name} can’t play and passes.`),
   },
 
   seaBattle: {

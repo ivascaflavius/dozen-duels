@@ -8,8 +8,10 @@ import { h, piece } from './shell/dom.js';
 import { gameIcon } from './shell/icons.js';
 import { playSound } from './shell/audio.js';
 import { getFriends, findFriend, rememberFriend, forgetFriend, pairKeyFor, pairRoom, pairRole } from './shell/friends.js';
-import { GAMES, loadGame, isGame, isListed } from './games/index.js';
-import { Match } from './shell/match.js';
+import { GAMES, loadGame, loadDemo, isGame, isListed } from './games/index.js';
+import { Match, openingStep } from './shell/match.js';
+import { FORMATS, PLAYLIST_MIN, PLAYLIST_MAX } from './shell/series.js';
+import { createDemo } from './shell/demo.js';
 import { Session } from './shell/session.js';
 import { Link } from './shell/link.js';
 import { openRoom, newRoomCode, cleanCode, CODE_LENGTH } from './shell/network.js';
@@ -34,7 +36,7 @@ let setupMode = 'computer'; // computer | local | host
 let dialogs = []; // opened by the player, on top of anything the match shows
 let joinCode = '';
 let session = null;
-let online = null; // { role, code, friendId, format, game, options, transport, link, ... }
+let online = null; // { role, code, friendId, format, game, options, playlist, transport, link, ... }
 let gameView = null; // { key, view }
 let resultFor = null; // the game whose result may be shown
 let lostAt = null;
@@ -56,19 +58,36 @@ const gameTiles = (current, onPick) => h('div', { class: 'tiles small-tiles' }, 
   class: `tile type-${type}${current === id ? ' on' : ''}`, type: 'button', 'aria-pressed': String(current === id), onclick: () => onPick(id),
 }, gameIcon(id), h('b', {}, T.games[id].name))));
 
+// Tap a game to add it to the end, tap one in the list to take it off.
+function playlistField(onChange) {
+  const list = playlistNow();
+  return h('div', { class: 'field' }, h('span', { class: 'field-label' }, `${T.setup.playlist} (${list.length})`),
+    h('ol', { class: 'playlist' }, list.map((id, i) => h('li', {}, h('button', { type: 'button', class: 'chip', 'aria-label': T.setup.playlistRemove(i + 1, T.games[id].name), onclick: () => onChange(list.filter((_, n) => n !== i)) }, h('b', {}, String(i + 1)), T.games[id].name, h('span', { 'aria-hidden': 'true' }, '×'))))),
+    h('p', { class: 'note' }, list.length ? T.setup.playlistNote : T.setup.playlistEmpty(PLAYLIST_MIN, PLAYLIST_MAX)),
+    gameTiles(null, (id) => { if (list.length < PLAYLIST_MAX) onChange([...list, id]); }),
+    list.length > 0 && button(T.setup.clear, () => onChange([]), 'quiet'));
+}
+
 function nameField(label, key, placeholder) {
   return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label),
     h('input', { type: 'text', maxlength: NAME_LENGTH, value: getSettings()[key], placeholder, autocomplete: 'off', enterkeyhint: 'done',
       oninput: (e) => changeSettings({ [key]: e.target.value }) }));
 }
 
-// What's picked on the setup screen: { format, game, options }.
+// What's picked on the setup screen: { format, game, options, playlist }.
+// `game` is whatever opens the match, which isn't always a game.
 function chosenMatch() {
-  const { format, game, mode } = getSettings();
-  if (format !== 'single') return { format: 'quick5', game: 'choose', options: {} };
+  const { game, mode } = getSettings();
+  const format = formatNow();
+  if (format !== 'single') {
+    const playlist = format === 'playlist' ? playlistNow() : null;
+    return { format, game: openingStep({ format, playlist }), options: {}, playlist };
+  }
   const id = isListed(game) ? game : GAMES[0].id;
-  return { format, game: id, options: optionsFor(id, mode) };
+  return { format, game: id, options: optionsFor(id, mode), playlist: null };
 }
+const formatNow = () => (Object.hasOwn(FORMATS, getSettings().format) ? getSettings().format : 'quick5');
+const playlistNow = () => (Array.isArray(getSettings().playlist) ? getSettings().playlist : []).filter(isListed).slice(0, PLAYLIST_MAX);
 const optionsFor = (gameId, mode = getSettings().mode) => (gameId === 'tic-tac-toe' ? { mode } : {});
 // Online, your own side is always "You", as it is against the computer.
 const shownNames = () => (online ? { ...session.match.names, [session.link.seat]: T.you } : session.match.names);
@@ -91,14 +110,17 @@ function closeDialog() {
 
 // ---------------------------------------------------------------- local matches
 async function startLocal(mode) {
+  await startMatch(mode, chosenMatch());
+}
+
+async function startMatch(mode, { format, game, options, playlist }) {
   const { level } = getSettings();
-  const { format, game, options } = chosenMatch();
   await loadGame(game);
   const names = mode === 'computer'
     ? { host: T.you, guest: T.computer }
     : { host: cleanName(getSettings().name), guest: cleanName(getSettings().rivalName, T.setup.rivalDefault) };
   if (names.host === names.guest) names.guest = T.setup.rivalDefault;
-  play(Match.create({ mode, format, gameId: game, level: mode === 'computer' ? level : null, options, names }));
+  play(Match.create({ mode, format, gameId: game, playlist, level: mode === 'computer' ? level : null, options, names }));
 }
 
 async function continueLocal() {
@@ -113,7 +135,7 @@ function play(match) {
 }
 
 function startSession(setup) {
-  session = new Session(setup, { onChange: onSessionChange, onTick: drawTimer, save: saveMatch });
+  session = new Session(setup, { onChange: onSessionChange, onTick: drawTimer, save: saveMatch, needsHelp });
   dialogs = [];
   resultFor = null;
   askedRematch = false;
@@ -121,6 +143,51 @@ function startSession(setup) {
   screen = 'game';
   if (document.hidden) session.setPaused(true);
   else session.update();
+}
+
+// ---- quick help
+function needsHelp(gameId) {
+  const { help, helped } = getSettings();
+  return help === 'always' || (help !== 'never' && !helped.includes(gameId));
+}
+
+function ready() {
+  const { gameId } = session.match;
+  const { helped } = getSettings();
+  if (!helped.includes(gameId)) changeSettings({ helped: [...helped, gameId] });
+  session.doneReading();
+}
+
+// Straight from the card to a game against the computer.
+function tryGame(gameId) {
+  dialogs = [];
+  startMatch('computer', { format: 'single', game: gameId, options: optionsFor(gameId), playlist: null });
+  const { helped } = getSettings();
+  if (!helped.includes(gameId)) changeSettings({ helped: [...helped, gameId] });
+}
+
+// The card's animation keeps running while the rest of the screen is redrawn.
+let demo = null; // { gameId, el, player }
+function demoFor(gameId) {
+  if (demo?.gameId === gameId) return demo.el;
+  stopDemo();
+  const current = { gameId, el: h('div', { class: 'demo-place' }), player: null };
+  demo = current;
+  Promise.all([loadGame(gameId), loadDemo(gameId)]).then(([rules, script]) => {
+    if (demo !== current) return;
+    current.player = createDemo(rules, script);
+    current.el.replaceChildren(current.player.el);
+  }).catch(() => {}); // the words are enough without it
+  return current.el;
+}
+function stopDemo() {
+  demo?.player?.destroy();
+  demo = null;
+}
+
+function helpCard(gameId, mode = optionsFor(gameId).mode) {
+  const lines = T.help.lines[mode === 'classic' ? `${gameId}-classic` : gameId];
+  return [h('h2', {}, T.games[gameId].name), demoFor(gameId), h('ol', { class: 'rules' }, lines.map((line) => h('li', {}, line)))];
 }
 
 function saveMatch(match) {
@@ -169,8 +236,8 @@ function endSession() {
 
 // ---------------------------------------------------------------- online matches
 function saveOnline(match, over = false) {
-  const { role, code, friendId, format, game, options, link } = online;
-  saveSlot('online', { role, code, friendId, format, game, options, opponentId: link?.opponentId || null, over, match: match ? match.toSnapshot() : null });
+  const { role, code, friendId, format, game, options, playlist, link } = online;
+  saveSlot('online', { role, code, friendId, format, game, options, playlist, opponentId: link?.opponentId || null, over, match: match ? match.toSnapshot() : null });
 }
 
 function hostGame() {
@@ -183,13 +250,13 @@ function joinGame() {
 
 // Two people who have played before: no code, always a Quick 5.
 function meetFriend(friend) {
-  connect({ role: pairRole(myself().id, friend.id), friendId: friend.id, opponentId: friend.id, format: 'quick5', game: 'choose' });
+  connect({ role: pairRole(myself().id, friend.id), friendId: friend.id, opponentId: friend.id, format: 'quick5', game: openingStep({ format: 'quick5' }) });
 }
 
 // Also used to get back into a match, in which case `match` and `opponentId`
 // are already known.
-async function connect({ role, code = null, friendId = null, format = 'single', game = null, options = {}, opponentId = null, match = null }) {
-  const attempt = { role, code, friendId, format, game, options, opponentId };
+async function connect({ role, code = null, friendId = null, format = 'single', game = null, options = {}, playlist = null, opponentId = null, match = null }) {
+  const attempt = { role, code, friendId, format, game, options, playlist, opponentId };
   online = attempt;
   lostAt = null;
   keepWaiting = false;
@@ -213,7 +280,7 @@ async function connect({ role, code = null, friendId = null, format = 'single', 
   if (online !== attempt) { attempt.transport.leave(); return; } // cancelled meanwhile
   Diagnostics.note('room opened');
   attempt.link = new Link({ role, transport: attempt.transport, me: myself(), opponentId, match }, {
-    createMatch: (guest) => Match.create({ mode: 'online', format, gameId: game, options, names: { host: myself().name, guest } }),
+    createMatch: (guest) => Match.create({ mode: 'online', format, gameId: game, playlist, options, names: { host: myself().name, guest } }),
     onChange: () => { if (online === attempt) onLinkChange(); },
     onNote: Diagnostics.note,
     onNext: (step) => { if (session && step === session.match.gameNumber && session.match.kind === 'game') session.advance(); },
@@ -285,7 +352,7 @@ async function rejoin() {
     await loadGame(saved.match.gameId);
     match = Match.fromSnapshot(saved.match);
   }
-  if (!match && (saved.role === 'guest' || !isGame(saved.game))) { saveSlot('online', null); render(); return; }
+  if (!match && (saved.role === 'guest' || !isGame(saved.game) || (saved.format === 'playlist' && !saved.playlist))) { saveSlot('online', null); render(); return; }
   connect({ ...saved, match });
 }
 
@@ -330,25 +397,30 @@ const SCREENS = {
         button(T.menu.join, () => go('join')),
         button(T.menu.local, () => { setupMode = 'local'; go('setup'); }),
         button(T.menu.computer, () => { setupMode = 'computer'; go('setup'); }),
-        button(T.menu.settings, () => openDialog('settings'), 'quiet')));
+        h('div', { class: 'row' }, button(T.menu.help, () => openDialog('help'), 'quiet'), button(T.menu.settings, () => openDialog('settings'), 'quiet'))));
   },
 
   setup() {
     const s = getSettings();
     const change = (changes) => { changeSettings(changes); render(); };
+    const format = formatNow();
+    const single = format === 'single';
+    const start = button(setupMode === 'host' ? T.setup.hostButton : T.start, () => (setupMode === 'host' ? hostGame() : startLocal(setupMode)), 'primary');
+    start.disabled = format === 'playlist' && playlistNow().length < PLAYLIST_MIN;
     return h('div', { class: 'page' },
       h('h2', {}, T.setup[setupMode]),
-      choices(T.setup.format, T.setup.formats, s.format, (format) => change({ format })),
-      s.format !== 'single' && h('p', { class: 'note' }, T.setup.quick5Hint),
-      s.format === 'single' && h('div', { class: 'field' }, h('span', { class: 'field-label' }, T.setup.game), gameTiles(s.game, (game) => change({ game }))),
-      s.format === 'single' && h('p', { class: 'note' }, T.games[s.game].how),
-      s.format === 'single' && s.game === 'tic-tac-toe' && choices(T.setup.style, T.setup.modes, s.mode, (mode) => change({ mode })),
-      s.format === 'single' && s.game === 'tic-tac-toe' && h('p', { class: 'note' }, T.setup.modeHints[s.mode]),
+      choices(T.setup.format, T.setup.formats, format, (next) => change({ format: next })),
+      !single && h('p', { class: 'note' }, T.setup.formatHints[format]),
+      format === 'playlist' && playlistField((playlist) => change({ playlist })),
+      single && h('div', { class: 'field' }, h('span', { class: 'field-label' }, T.setup.game), gameTiles(s.game, (game) => change({ game }))),
+      single && h('p', { class: 'note' }, T.games[s.game].how),
+      single && s.game === 'tic-tac-toe' && choices(T.setup.style, T.setup.modes, s.mode, (mode) => change({ mode })),
+      single && s.game === 'tic-tac-toe' && h('p', { class: 'note' }, T.setup.modeHints[s.mode]),
       setupMode === 'computer' && choices(T.setup.level, T.setup.levels, s.level, (level) => change({ level })),
       setupMode !== 'computer' && nameField(T.setup.yourName, 'name', 'Player'),
       setupMode === 'local' && nameField(T.setup.rivalName, 'rivalName', T.setup.rivalDefault),
       h('div', { class: 'stack end' },
-        button(setupMode === 'host' ? T.setup.hostButton : T.start, () => (setupMode === 'host' ? hostGame() : startLocal(setupMode)), 'primary'),
+        start,
         button(T.back, () => go('menu'), 'quiet')));
   },
 
@@ -410,6 +482,7 @@ function drawTimer(time) {
 function turnText() {
   const active = session.match.log.activeSeats();
   const { kind, starter } = session.match;
+  if (kind === 'ban') return T.series.ban;
   if (kind === 'choose') return nameOf(starter) === T.you ? T.series.youChoose : T.series.chooses(nameOf(starter));
   if (kind === 'starter' || kind === 'decider') return T.series[kind];
   if (session.outcome) return T.game.over;
@@ -421,11 +494,9 @@ function turnText() {
   return T.game.turnOf(nameOf(session.cover || (active.includes(session.viewer) ? session.viewer : active[0])));
 }
 
-// Under the names: the rule of a game that has just begun, then where the
-// series stands.
+// Under the names: where the series stands.
 function strip() {
   const { match } = session;
-  if (match.kind === 'game' && match.log.entries.length < 2 && !session.outcome) return [T.games[match.gameId].how];
   if (!match.isSeries) return [];
   const results = match.results();
   const now = Math.min(results.length, match.games - 1);
@@ -456,7 +527,7 @@ function drawGame() {
   if (gameView && gameView.key !== key) { gameView.view.destroy(); gameView = null; }
   if (!view) return;
   gameView ||= { key, view: match.rules.mount(frame.stage, { onMove: (move) => session?.act(move), playSound, settings: getSettings() }) };
-  gameView.view.update(view, { canAct: session.canAct(), names: shownNames(), history: match.history });
+  gameView.view.update(view, { canAct: session.canAct(), names: shownNames(), history: match.history, bans: match.bans || [], samePhone: session.mode === 'local' });
 }
 
 // ---------------------------------------------------------------- dialogs
@@ -466,6 +537,8 @@ function matchDialog() {
   if (session.match.finished()) return resultFor ? 'result' : null;
   if (session.paused) return 'pause';
   if (!session.connected || session.link?.opponentPaused) return 'waiting';
+  if (session.reading) return 'rules';
+  if (session.link?.opponentReading) return 'waiting';
   if (session.cover) return 'cover';
   return session.outcome && resultFor && session.match.kind === 'game' ? 'result' : null;
 }
@@ -485,7 +558,7 @@ function gameResult(match) {
     forfeitLine(outcome.forfeit),
     h('p', { class: 'points' }, outcome.winner === 'draw' ? T.series.each(won.host) : `${nameOf(outcome.winner)}: ${T.series.points(won[outcome.winner])}`),
     scoreLine(match.score()),
-    h('p', { class: 'note' }, match.needsDecider ? T.series.level : chooser === T.you ? T.series.nextYou : T.series.next(chooser)),
+    h('p', { class: 'note' }, match.needsDecider ? T.series.level : match.nextUp ? T.series.upNext(T.games[match.nextUp].name) : chooser === T.you ? T.series.nextYou : T.series.next(chooser)),
     button(T.series.continue, () => session.advance(), 'primary'),
     button(T.pause.leave, askToLeave, 'quiet'),
   ];
@@ -517,9 +590,18 @@ function finalResult(match, link, end) {
 }
 
 const DIALOGS = {
-  pause: () => [h('h2', {}, T.pause.title), T.games[session.match.gameId] && h('p', {}, T.games[session.match.gameId].how), online && h('p', { class: 'note' }, T.pause.online),
-    button(T.pause.resume, () => session.setPaused(false), 'primary'), button(getSettings().muted ? T.settings.unmute : T.settings.mute, () => { changeSettings({ muted: !getSettings().muted }); render(); }), button(T.menu.settings, () => openDialog('settings')),
+  pause: () => [h('h2', {}, T.pause.title), online && h('p', { class: 'note' }, T.pause.online),
+    button(T.pause.resume, () => session.setPaused(false), 'primary'), isListed(session.match.gameId) && button(T.menu.help, () => openDialog('card', { gameId: session.match.gameId })), button(getSettings().muted ? T.settings.unmute : T.settings.mute, () => { changeSettings({ muted: !getSettings().muted }); render(); }), button(T.menu.settings, () => openDialog('settings')),
     button(T.pause.leave, askToLeave, 'quiet')],
+
+  // Before a game, for whoever hasn't played it on this phone.
+  rules: () => [...helpCard(session.match.gameId, session.match.options?.mode), online && h('p', { class: 'note' }, T.help.soon), button(T.help.ready, ready, 'primary')],
+
+  help: () => [h('h2', {}, T.help.title), h('p', { class: 'note' }, T.help.pick), gameTiles(null, (gameId) => openDialog('card', { gameId })), button(T.close, closeDialog, 'quiet')],
+
+  card: ({ gameId }) => (session
+    ? [...helpCard(gameId, session.match.options?.mode), button(T.help.done, closeDialog, 'primary')]
+    : [...helpCard(gameId), button(T.help.try, () => tryGame(gameId), 'primary'), button(T.help.another, closeDialog, 'quiet')]),
 
   confirm: ({ message, yes, no, onYes }) => [h('p', { class: 'big' }, message), button(no, closeDialog, 'primary'), button(yes, onYes, 'quiet')],
 
@@ -529,6 +611,7 @@ const DIALOGS = {
   waiting() {
     const { link } = session;
     const name = nameOf(link.seat === 'host' ? 'guest' : 'host');
+    if (link.status === 'connected' && !link.opponentPaused) return [h('h2', {}, T.help.reading(name)), h('p', {}, T.help.readingHint), button(T.pause.leave, askToLeave, 'quiet')];
     if (link.status === 'connected') return [h('h2', {}, T.away.paused(name)), h('p', {}, T.away.pausedHint), button(T.pause.leave, askToLeave, 'quiet')];
     const details = button(T.online.details, () => openDialog('details'));
     if (lostAt === null) return [h('h2', {}, T.away.rejoining), h('div', { class: 'spinner' }), h('p', {}, T.away.waitHint), details, button(T.pause.leave, askToLeave, 'quiet')];
@@ -558,6 +641,7 @@ const DIALOGS = {
         changeSettings({ timer: e.target.checked });
         if (session && !online) { session.timerOn = e.target.checked; session.update(); }
       } }), h('span', {}, T.settings.timer, h('small', {}, T.settings.timerHint))),
+      choices(T.help.setting, T.help.settings, s.help, (help) => { changeSettings({ help }); render(); }),
       !session && getFriends().length > 0 && h('div', { class: 'field' }, h('span', { class: 'field-label' }, T.settings.friends),
         getFriends().map(({ id, name }) => h('div', { class: 'friend' }, h('span', {}, name), h('button', { class: 'btn', type: 'button', 'aria-label': T.settings.removeLabel(name), onclick: () => { forgetFriend(id); render(); } }, T.settings.remove)))),
       button(T.online.details, () => openDialog('details')),
@@ -583,6 +667,7 @@ const currentDialog = () => dialogs.at(-1)?.kind || matchDialog();
 let shownDialog = null;
 function drawDialog() {
   const kind = currentDialog();
+  if (kind !== 'rules' && kind !== 'card') stopDemo();
   if (!kind) { overlay.replaceChildren(); shownDialog = null; return; }
   const content = h('div', { class: `sheet sheet-${kind}`, role: 'dialog', 'aria-modal': 'true', tabindex: '-1' }, DIALOGS[kind](dialogs.at(-1) || {}));
   const isNew = shownDialog !== kind;
@@ -595,13 +680,22 @@ function drawDialog() {
 }
 
 // ---------------------------------------------------------------- drawing it all
+let shownPage = null;
 function render() {
   if (screen === 'game' && session) {
+    shownPage = null;
     if (app.firstChild !== gamePage) app.replaceChildren(gamePage);
     drawGame();
   } else {
-    const page = SCREENS[screen === 'game' ? 'menu' : screen]();
+    const name = screen === 'game' ? 'menu' : screen;
+    const page = SCREENS[name]();
+    // The same page redrawn stays where it was scrolled to.
+    const top = shownPage === name ? app.firstChild?.scrollTop || 0 : 0;
+    const listed = app.querySelectorAll('.chip').length;
     app.replaceChildren(page);
+    page.scrollTop = top;
+    if (shownPage === name && page.querySelectorAll('.chip').length > listed) page.querySelector('.playlist').scrollLeft = 9999;
+    shownPage = name;
   }
   drawDialog();
   app.inert = !!currentDialog();

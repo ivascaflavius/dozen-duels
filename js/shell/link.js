@@ -21,8 +21,10 @@ export class Link {
     this.status = 'waiting'; // waiting | connected | lost | full | version | left
     this.peerId = null;
     this.opponentPaused = false;
+    this.opponentReading = false; // the quick help before a game
     this.opponentWantsRematch = false;
     this.paused = false;
+    this.reading = false;
     this.queue = Promise.resolve();
     // One at a time and in order, since a snapshot may need to load a game.
     transport.onMessage((data, peerId) => {
@@ -44,6 +46,13 @@ export class Link {
     this.#send({ type: paused ? 'PAUSE' : 'RESUME' });
   }
 
+  setReading(on) {
+    this.reading = on;
+    this.#sendReading();
+  }
+
+  #sendReading() { this.#send({ type: 'READING', gameNumber: this.match.gameNumber, on: this.reading }); }
+
   // Guest: asks the host to move the series on.
   requestNext() { this.#send({ type: 'NEXT', gameNumber: this.match.gameNumber }); }
 
@@ -53,6 +62,7 @@ export class Link {
   startMatch(match) {
     this.match = match;
     this.opponentWantsRematch = false;
+    this.opponentReading = false;
     this.#send({ type: 'SNAPSHOT', match: match.toSnapshot() });
   }
 
@@ -85,6 +95,7 @@ export class Link {
     this.#note('connection lost');
     if (this.status === 'connected') this.status = 'lost';
     this.opponentPaused = false;
+    this.opponentReading = false;
     this.handlers.onChange();
   }
 
@@ -128,6 +139,7 @@ export class Link {
       this.#send({ type: 'WELCOME', ...this.#identity(), pairKey });
       if (pairKey) this.handlers.onFriend({ id: m.id, name: m.name, pairKey });
       if (this.paused) this.#send({ type: 'PAUSE' });
+      if (this.reading) this.#sendReading();
       return;
     }
     if (m.type === 'WELCOME') {
@@ -136,6 +148,7 @@ export class Link {
       if (m.pairKey) this.handlers.onFriend?.({ id: m.id, name: m.name, pairKey: m.pairKey });
       this.#sendSync();
       if (this.paused) this.#send({ type: 'PAUSE' });
+      if (this.reading) this.#sendReading();
       return;
     }
     if (m.type === 'ROOM_FULL') {
@@ -157,6 +170,10 @@ export class Link {
       case 'MISSING': this.#onEntries(m, m.entries); return;
       case 'PAUSE': this.opponentPaused = true; break;
       case 'RESUME': this.opponentPaused = false; break;
+      case 'READING':
+        if (!this.match || m.gameNumber !== this.match.gameNumber) return;
+        this.opponentReading = m.on;
+        break;
       case 'REMATCH': this.opponentWantsRematch = true; break;
       case 'NEXT': if (this.role === 'host') this.handlers.onNext?.(m.gameNumber); return;
       case 'QUIT': this.#setStatus('left'); return;
@@ -199,6 +216,7 @@ export class Link {
     if (!next) { this.#note('ignored a bad snapshot'); return; }
     this.match = next;
     this.opponentWantsRematch = false;
+    this.opponentReading = false;
     this.handlers.onChange();
   }
 

@@ -23,30 +23,48 @@
 const canvas = document.getElementById('c');
 const g = canvas.getContext('2d');
 const log = document.getElementById('log');
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 const RINGS = { bull: 0.05, outer: 0.11, trebleIn: 0.56, trebleOut: 0.65, doubleIn: 0.91, double: 1 };
-// Two ways to throw, to compare: aim with the flick alone, or hold to aim
-// (the sight sways) and flick to let go.
+
+// Three ways to throw, to compare. `ideal` is the power that lands level with
+// the aim (or the bull), `max` fills the gauge.
 const MODES = {
-  flick: 'Flick only',
-  hold: 'Hold to aim, then flick',
+  hold: { name: 'Hold and flick', tip: 'Hold to aim, then flick up', ideal: 2, max: 4, good: 0.35 },
+  flick: { name: 'Flick only', tip: 'Flick up. Speed sets the height', ideal: 2.2, max: 4.4, good: 0.25 },
+  pull: { name: 'Pull back', tip: 'Pull the dart back, then let go', ideal: 0.6, max: 1, good: 0.06 },
 };
+const MIN_FLICK = 0.5;
+const FLIGHT_MS = calm ? 120 : 430;
+const HELD = 1.75; // size of the dart in the hand
+const STUCK = 0.72; // and in the board
+const DART = 74; // its length at size 1
+const GRIP = 62; // gap between the finger and the end of the dart
+
 let mode = 'hold';
 let W, H, R, cx, cy;
-let darts = [];
+let darts = []; // { x, y, tilt, at } in board units
 let total = 0;
-let hold = null; // { points: [{x, y, t}], aim }
+let hold = null; // { start, points, trail }
 let flying = null;
+let shown = null; // the last throw's { power, angle, good }, left up to learn from
+let popup = null; // { x, y, text, at }
+let readyAt = 0; // when the next dart slides in
+let lean = 0;
 
 function resize() {
   const ratio = Math.min(2, devicePixelRatio || 1);
   W = innerWidth; H = innerHeight;
   canvas.width = W * ratio; canvas.height = H * ratio;
   g.setTransform(ratio, 0, 0, ratio, 0, 0);
-  R = Math.min(W * 0.42, H * 0.27); cx = W / 2; cy = H * 0.36;
+  R = Math.min(W * 0.36, H * 0.25); cx = W / 2; cy = H * 0.35;
 }
 addEventListener('resize', resize);
 resize();
+
+const clamp = (v, low, high) => Math.max(low, Math.min(high, v));
+const mix = (a, b, p) => a + (b - a) * p;
+const restTip = () => ({ x: W / 2, y: H * 0.62 });
 
 function scoreAt(x, y) {
   const r = Math.hypot(x, y);
@@ -59,6 +77,7 @@ function scoreAt(x, y) {
   return [n, String(n)];
 }
 
+// ------------------------------------------------------------------ drawing
 function board() {
   const ring = (r, color) => { g.beginPath(); g.arc(cx, cy, r * R, 0, 7); g.fillStyle = color; g.fill(); };
   ring(1.2, '#51311a'); ring(1.14, '#1f1510');
@@ -67,108 +86,305 @@ function board() {
     const wedge = (r, color) => { g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, r * R, from, from + Math.PI / 10); g.fillStyle = color; g.fill(); };
     const [plain, bright] = i % 2 ? ['#f3e2c4', '#3f7d3a'] : ['#3a2718', '#d0432f'];
     wedge(RINGS.double, bright); wedge(RINGS.doubleIn, plain); wedge(RINGS.trebleOut, bright); wedge(RINGS.trebleIn, plain);
-    g.fillStyle = '#fbe9cd'; g.font = `800 ${R * 0.09}px ui-rounded, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#fbe9cd'; g.font = `800 ${R * 0.1}px ui-rounded, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
     g.fillText(n, cx + Math.sin(i * Math.PI / 10) * R * 1.07, cy - Math.cos(i * Math.PI / 10) * R * 1.07);
   });
   ring(RINGS.outer, '#3f7d3a'); ring(RINGS.bull, '#d0432f');
 }
 
-function dart(x, y, size, tilt = 0) {
-  g.save(); g.translate(x, y); g.rotate(tilt); g.scale(size, size);
-  g.lineCap = 'round';
-  g.strokeStyle = '#ddd'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 14); g.stroke();
-  g.strokeStyle = '#8f5a2c'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, 16); g.lineTo(0, 34); g.stroke();
-  g.fillStyle = '#2478a8'; g.beginPath(); g.moveTo(0, 34); g.lineTo(-10, 56); g.lineTo(0, 50); g.lineTo(10, 56); g.fill();
+// The tip is at x, y. `squash` shortens it, as seen from behind in flight, and
+// `spin` turns the flights.
+function dart(x, y, size, { tilt = 0, squash = 1, spin = 0, shadow = 0 } = {}) {
+  const shape = (paint) => {
+    g.save(); g.rotate(tilt); g.scale(size, size * squash);
+    paint(); g.restore();
+  };
+  g.save(); g.translate(x, y);
+  if (shadow) {
+    g.save(); g.translate(shadow, shadow * 1.3); g.globalAlpha = 0.3;
+    shape(() => { g.fillStyle = '#000'; g.fillRect(-1, 0, 2, 20); g.beginPath(); g.roundRect(-4, 18, 8, 28, 3); g.fill(); g.beginPath(); g.moveTo(0, 48); g.lineTo(-12, 60); g.lineTo(-12, DART); g.lineTo(12, DART); g.lineTo(12, 60); g.fill(); });
+    g.restore();
+  }
+  shape(() => {
+    const steel = g.createLinearGradient(-2, 0, 2, 0);
+    steel.addColorStop(0, '#fff'); steel.addColorStop(1, '#8d8d92');
+    g.fillStyle = steel; g.beginPath(); g.moveTo(0, 0); g.lineTo(1.6, 20); g.lineTo(-1.6, 20); g.fill();
+    const brass = g.createLinearGradient(-4, 0, 4, 0);
+    brass.addColorStop(0, '#f0c67c'); brass.addColorStop(0.45, '#b9783f'); brass.addColorStop(1, '#6d421d');
+    g.fillStyle = brass; g.beginPath(); g.roundRect(-4, 18, 8, 28, 3); g.fill();
+    g.fillStyle = '#0004'; for (let i = 0; i < 5; i++) g.fillRect(-4, 23 + i * 4, 8, 1.3);
+    g.fillStyle = '#2b1e17'; g.fillRect(-1.5, 46, 3, 14);
+    const wing = (width, color) => { g.fillStyle = color; g.beginPath(); g.moveTo(0, 48); g.lineTo(width, 58); g.lineTo(width, DART - 3); g.lineTo(0, DART); g.fill(); };
+    wing(13 * Math.cos(spin), '#2478a8'); wing(-13 * Math.cos(spin), '#124a6d');
+    wing(13 * Math.sin(spin), '#54abdc'); wing(-13 * Math.sin(spin), '#1d5a80');
+  });
   g.restore();
 }
 
-// The sight sways more the longer it's held, so waiting doesn't help.
-function sway(t) {
-  const size = R * (0.05 + Math.min(0.12, t / 25000));
-  return [Math.sin(t / 310) * size + Math.sin(t / 173) * size * 0.4, Math.cos(t / 270) * size + Math.sin(t / 141) * size * 0.4];
+const quality = (power) => {
+  const { ideal, good } = MODES[mode];
+  return Math.abs(power - ideal) <= good ? 'good' : power < ideal ? 'soft' : 'hard';
+};
+const COLORS = { good: '#8fcf88', soft: '#ffe08a', hard: '#ff8a70' };
+const WORDS = { good: 'Just right', soft: 'Too soft', hard: 'Too hard' };
+
+// The gauge on the right. The green band is the power that lands on the aim.
+function gauge(power, frozen) {
+  const { ideal, max, good } = MODES[mode];
+  const width = 16;
+  const height = H * 0.26;
+  const x = W - 34;
+  const top = H * 0.62;
+  const at = (p) => top + height * (1 - clamp(p / max, 0, 1));
+  g.save();
+  g.globalAlpha = frozen ? 0.75 : 1;
+  g.fillStyle = '#0006'; g.beginPath(); g.roundRect(x - 3, top - 3, width + 6, height + 6, 11); g.fill();
+  g.save();
+  g.beginPath(); g.roundRect(x, top, width, height, 8); g.clip();
+  g.fillStyle = '#51311a'; g.fillRect(x, top, width, height);
+  g.fillStyle = '#8fcf8866'; g.fillRect(x, at(ideal + good), width, at(ideal - good) - at(ideal + good));
+  if (power) { g.fillStyle = COLORS[quality(power)]; g.fillRect(x, at(power), width, top + height - at(power)); }
+  g.restore();
+  g.strokeStyle = '#8fcf88'; g.lineWidth = 2; g.strokeRect(x - 2, at(ideal + good), width + 4, at(ideal - good) - at(ideal + good));
+  if (power) { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(x - 5, at(power)); g.lineTo(x - 15, at(power) - 7); g.lineTo(x - 15, at(power) + 7); g.fill(); }
+  g.fillStyle = '#fbe9cd'; g.font = '700 12px ui-rounded, system-ui'; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
+  g.fillText('Power', x + width / 2 - 4, top - 11);
+  g.restore();
 }
 
-const AIM_LIFT = 0.42; // the sight sits this far above the finger, as a share of the height
+// An arrow from the tip: it points where the dart would go and grows with power.
+function arrow(tip, { power, angle }, frozen) {
+  const { max } = MODES[mode];
+  const length = 40 + clamp(power / max, 0, 1) * H * 0.2;
+  const turn = Math.atan(angle);
+  g.save();
+  g.translate(tip.x, tip.y - 8); g.rotate(turn);
+  g.globalAlpha = frozen ? 0.45 : 1;
+  g.setLineDash([3, 6]); g.strokeStyle = '#fff8'; g.lineWidth = 2;
+  g.rotate(-turn); g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -length); g.stroke(); g.rotate(turn); // straight up, to compare
+  g.setLineDash([]);
+  const color = COLORS[quality(power)];
+  const fade = g.createLinearGradient(0, 0, 0, -length);
+  fade.addColorStop(0, `${color}22`); fade.addColorStop(1, color);
+  g.fillStyle = fade; g.beginPath(); g.moveTo(-5, 0); g.lineTo(-7, -length + 14); g.lineTo(7, -length + 14); g.lineTo(5, 0); g.fill();
+  g.fillStyle = color; g.beginPath(); g.moveTo(0, -length - 6); g.lineTo(-15, -length + 16); g.lineTo(15, -length + 16); g.fill();
+  g.restore();
+}
+
+function sight([x, y]) {
+  const cross = () => { g.beginPath(); g.arc(x, y, 14, 0, 7); g.moveTo(x - 20, y); g.lineTo(x - 7, y); g.moveTo(x + 7, y); g.lineTo(x + 20, y); g.moveTo(x, y - 20); g.lineTo(x, y - 7); g.moveTo(x, y + 7); g.lineTo(x, y + 20); g.stroke(); };
+  g.strokeStyle = '#000a'; g.lineWidth = 6; cross();
+  g.strokeStyle = '#ffe08a'; g.lineWidth = 3; cross();
+}
+
+// ------------------------------------------------------------------ aiming
+// Everything sways more the longer it's held, so waiting doesn't help.
+function sway(t) {
+  const size = 0.05 + Math.min(0.12, t / 25000);
+  return [(Math.sin(t / 310) + Math.sin(t / 173) * 0.4) * size, (Math.cos(t / 270) + Math.sin(t / 141) * 0.4) * size];
+}
+
+const PULL = 0.15; // a full pull, as a share of the height
+const AIM_FROM = 0.79; // with the finger this far down the screen, the sight is on the bull
+const AIM_GAIN = 1.5; // the sight moves this much more than the finger
+const sightFor = ({ x, y }) => [cx + (x - W / 2) * AIM_GAIN, cy + (y - H * AIM_FROM) * AIM_GAIN];
+
+// Speed over the last 90 ms, in screen heights a second.
+function flickNow(now) {
+  const recent = hold.points.filter((p) => now - p.t < 90);
+  if (recent.length < 2) return null;
+  const last = recent.at(-1);
+  const span = Math.max(8, last.t - recent[0].t) / 1000;
+  const vx = (last.x - recent[0].x) / span / H;
+  const vy = (recent[0].y - last.y) / span / H;
+  return vy < MIN_FLICK ? null : { power: vy, angle: vx / vy };
+}
+
+function pullNow(now) {
+  const from = hold.points[0];
+  const to = hold.points.at(-1);
+  const down = (to.y - from.y) / H;
+  if (down < 0.025) return null;
+  const [sx, sy] = sway(now - hold.start);
+  return { power: Math.min(1, down / PULL) + sy * 0.35, angle: clamp((from.x - to.x) / (to.y - from.y), -0.7, 0.7) + sx * 0.35 };
+}
+
+const throwNow = (now) => (mode === 'pull' ? pullNow(now) : flickNow(now));
+
+// Where the whole dart sits: just above the finger, never under it.
+// During a flick it lags behind the finger, so it leaves from the hand rather
+// than from halfway up the board.
+function heldTip(shot) {
+  let last = hold.points.at(-1);
+  if (mode === 'pull' || !shot) hold.grip = last;
+  else {
+    hold.grip ||= hold.points[0];
+    last = { x: mix(hold.grip.x, last.x, 0.2), y: mix(hold.grip.y, last.y, 0.2) };
+  }
+  const rest = restTip();
+  const p = Math.min(1, (performance.now() - hold.start) / 120); // glides up to the finger
+  return { x: mix(rest.x, last.x, p), y: mix(rest.y, last.y - GRIP - DART * HELD, p) };
+}
+
+// Where the sight was just before the flick began.
+const aimBefore = (now) => (hold.trail.filter((p) => now - p.t > 110).at(-1) || hold.trail[0])?.aim;
+
+function target(shot, now) {
+  const last = hold.points.at(-1);
+  if (mode === 'pull') return { x: cx + shot.angle * R * 1.9, y: cy - (shot.power - MODES.pull.ideal) * R * 3.2 };
+  if (mode === 'flick') return { x: W / 2 + (last.x - W / 2) * 0.3 + shot.angle * H * 0.42, y: cy - (Math.min(5, shot.power) - MODES.flick.ideal) * R * 0.55 };
+  const aim = aimBefore(now);
+  return aim && { x: aim[0] + shot.angle * R * 0.5, y: aim[1] - (Math.min(4, shot.power) - MODES.hold.ideal) * R * 0.09 };
+}
+
+// ------------------------------------------------------------------ each frame
+function drawHeld(now) {
+  const last = hold.points.at(-1);
+  const shot = throwNow(now);
+  const tip = heldTip(shot);
+  if (mode === 'hold') {
+    const [sx, sy] = sway(now - hold.start);
+    const [x, y] = sightFor(last);
+    if (!shot || !hold.aim) hold.aim = [x + sx * R, y + sy * R]; // stays put during the flick
+    hold.trail.push({ t: now, aim: hold.aim });
+    sight(hold.aim);
+  }
+  const before = hold.points.filter((p) => now - p.t < 70)[0] || last;
+  const wanted = mode === 'pull' ? Math.atan(shot?.angle || 0) : clamp((last.x - before.x) / 60, -0.35, 0.35);
+  lean = mix(lean, wanted, 0.25);
+  if (shot) arrow(tip, shot);
+  gauge(shot?.power || 0);
+  dart(tip.x, tip.y, HELD, { tilt: lean, shadow: 12, spin: 0.35 });
+  if (mode === 'pull' && !shot) hintArrow(last);
+}
+
+function hintArrow({ x, y }) {
+  g.fillStyle = '#ffe08a'; g.beginPath(); g.moveTo(x, y + 62); g.lineTo(x - 13, y + 42); g.lineTo(x + 13, y + 42); g.fill();
+}
+
+function drawFlight(now) {
+  const { from, to, start, turn } = flying;
+  const p = Math.min(1, (now - start) / FLIGHT_MS);
+  const at = (q) => {
+    const e = 1 - (1 - q) ** 1.7; // fast out of the hand, slower far away
+    return { x: mix(from.x, to.x, e), y: mix(from.y, to.y, e) - Math.sin(q * Math.PI) * H * 0.05, size: mix(HELD, STUCK, e) };
+  };
+  const d = at(p);
+  if (!calm) {
+    for (let i = 7; i > 0; i--) { // the streak behind it
+      const q = p - i * 0.035;
+      if (q <= 0) continue;
+      const t = at(q);
+      g.fillStyle = `rgba(255, 240, 200, ${0.24 - i * 0.03})`;
+      g.beginPath(); g.arc(t.x, t.y + DART * t.size * 0.6, 7 * t.size, 0, 7); g.fill();
+    }
+  }
+  dart(d.x, d.y, d.size, { tilt: mix(turn, turn * 0.4 + 0.12, p), squash: 1 - Math.sin(p * Math.PI) * 0.45, spin: p * 9, shadow: 4 + 26 * (1 - p) });
+  if (p === 1) land(now);
+}
 
 function frame(now) {
   g.clearRect(0, 0, W, H);
+  const hit = darts.at(-1);
+  const since = hit ? now - hit.at : Infinity;
+  g.save();
+  if (!calm && since < 180) g.translate(Math.sin(since / 9) * 3 * (1 - since / 180), Math.cos(since / 11) * 3 * (1 - since / 180));
   board();
-  darts.forEach((d) => dart(cx + d.x * R, cy + d.y * R, 0.7, 0.12));
-  if (flying) {
-    const p = Math.min(1, (now - flying.start) / 260);
-    dart(flying.fromX + (flying.x - flying.fromX) * p, flying.fromY + (flying.y - flying.fromY) * p - Math.sin(p * Math.PI) * H * 0.06, 1.9 - 1.2 * p);
-    if (p === 1) land();
-  } else if (hold) {
-    const last = hold.points.at(-1);
-    if (mode === 'hold') {
-      const [sx, sy] = sway(now - hold.start);
-      hold.aim = [last.x + sx, last.y - H * AIM_LIFT + sy];
-      g.strokeStyle = '#ffe08a'; g.lineWidth = 3;
-      g.beginPath(); g.arc(...hold.aim, 13, 0, 7); g.moveTo(hold.aim[0] - 4, hold.aim[1]); g.lineTo(hold.aim[0] + 4, hold.aim[1]); g.moveTo(hold.aim[0], hold.aim[1] - 4); g.lineTo(hold.aim[0], hold.aim[1] + 4); g.stroke();
-      hold.trail.push({ t: now, aim: hold.aim });
+  darts.forEach((d) => {
+    const age = now - d.at;
+    const quiver = calm || age > 600 ? 0 : Math.sin(age / 16) * 0.16 * Math.exp(-age / 140);
+    dart(cx + d.x * R, cy + d.y * R, STUCK, { tilt: d.tilt + quiver, squash: 0.8, spin: 0.35, shadow: 5 });
+  });
+  if (!calm && since < 350) {
+    g.strokeStyle = `rgba(255, 224, 138, ${1 - since / 350})`; g.lineWidth = 3;
+    g.beginPath(); g.arc(cx + hit.x * R, cy + hit.y * R, 6 + since / 9, 0, 7); g.stroke();
+  }
+  g.restore();
+
+  if (hold) drawHeld(now);
+  else {
+    if (shown) { arrow(shown.tip, shown, true); }
+    gauge(shown?.power || 0, true);
+    if (flying) drawFlight(now);
+    else {
+      const slide = calm ? 1 : clamp((now - readyAt) / 260, 0, 1);
+      const rest = restTip();
+      dart(rest.x, rest.y + (1 - slide) ** 2 * H * 0.35, HELD, { shadow: 6, spin: 0.35 });
     }
-    dart(last.x, last.y - 60, 1.9);
-  } else dart(W / 2, H * 0.78, 1.9);
+  }
+  if (popup) {
+    const age = now - popup.at;
+    if (age > 1100) popup = null;
+    else {
+      g.globalAlpha = Math.min(1, (1100 - age) / 300);
+      g.font = `900 ${R * 0.24}px ui-rounded, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const y = popup.y - 34 - (calm ? 0 : Math.min(26, age / 8));
+      g.lineWidth = 7; g.lineJoin = 'round'; g.strokeStyle = '#2b1e17'; g.strokeText(popup.text, popup.x, y); g.fillStyle = '#ffe08a'; g.fillText(popup.text, popup.x, y);
+      g.globalAlpha = 1;
+    }
+  }
   requestAnimationFrame(frame);
 }
 
-function land() {
-  const x = (flying.x - cx) / R;
-  const y = (flying.y - cy) / R;
+function land(now) {
+  const { to, turn } = flying;
+  const x = (to.x - cx) / R;
+  const y = (to.y - cy) / R;
   const [points, name] = scoreAt(x, y);
-  darts.push({ x, y });
+  darts.push({ x, y, tilt: turn * 0.4 + 0.12, at: now });
   total += points;
   navigator.vibrate?.(points ? 15 : 40);
-  log.textContent = `${name}\n${flying.note}`;
+  popup = { x: clamp(to.x, 60, W - 60), y: Math.max(130, to.y), text: name, at: now };
+  const degrees = Math.round(Math.atan(shown.angle) * 180 / Math.PI);
+  log.textContent = `${WORDS[quality(shown.power)]} · ${Math.abs(degrees) < 2 ? 'straight' : `${Math.abs(degrees)}° ${degrees < 0 ? 'left' : 'right'}`}`;
   flying = null;
+  readyAt = now + 120;
   show();
 }
 
+// ------------------------------------------------------------------ touch
 canvas.addEventListener('pointerdown', (e) => {
-  if (flying || !e.isPrimary) return;
+  if (flying || hold || !e.isPrimary) return;
   if (darts.length === 3) { darts = []; total = 0; show(); }
   canvas.setPointerCapture(e.pointerId);
-  hold = { start: performance.now(), points: [{ x: e.clientX, y: e.clientY, t: performance.now() }], trail: [] };
+  const now = performance.now();
+  hold = { start: now, points: [{ x: e.clientX, y: e.clientY, t: now }], trail: [] };
+  shown = null; popup = null; lean = 0;
+  log.textContent = '';
 });
 canvas.addEventListener('pointermove', (e) => {
   if (!hold || !e.isPrimary) return;
   hold.points.push({ x: e.clientX, y: e.clientY, t: performance.now() });
-  if (hold.points.length > 60) hold.points.shift();
+  if (hold.points.length > 60) hold.points.splice(1, 1); // the first is where a pull began
 });
 canvas.addEventListener('pointercancel', () => { hold = null; });
 canvas.addEventListener('pointerup', () => {
   if (!hold) return;
-  const { points, trail } = hold;
-  hold = null;
   const now = performance.now();
-  // Speed over the last 90 ms, in screen heights a second.
-  const recent = points.filter((p) => now - p.t < 90);
-  const last = points.at(-1);
-  if (recent.length < 2) { log.textContent = 'Flick upwards to throw.'; return; }
-  const span = Math.max(8, last.t - recent[0].t) / 1000;
-  const vx = (last.x - recent[0].x) / span / H;
-  const vy = (recent[0].y - last.y) / span / H;
-  if (vy < 0.5) { log.textContent = 'Too gentle: flick upwards to throw.'; return; }
-  let x, y;
-  if (mode === 'hold') {
-    // Where the sight was just before the flick began, bent by the flick.
-    const aim = (trail.filter((p) => now - p.t > 110).at(-1) || trail[0])?.aim;
-    if (!aim) return;
-    x = aim[0] + (vx / vy) * R * 0.5;
-    y = aim[1] - (Math.min(4, vy) - 2) * R * 0.09;
-  } else {
-    x = W / 2 + (last.x - W / 2) * 0.3 + (vx / vy) * H * 0.42;
-    y = cy - (Math.min(5, vy) - 2.2) * R * 0.55;
+  const shot = throwNow(now);
+  const to = shot && target(shot, now);
+  if (!to) log.textContent = `${MODES[mode].tip}.`;
+  else {
+    const from = heldTip(shot);
+    shown = { ...shot, tip: from };
+    flying = { from, to, start: now, turn: clamp(Math.atan2(to.x - from.x, from.y - to.y), -0.6, 0.6) };
   }
-  flying = { x, y, fromX: last.x, fromY: last.y - 60, start: now, note: `speed ${vy.toFixed(1)}, sideways ${(vx / vy).toFixed(2)}` };
+  hold = null;
 });
 
-document.getElementById('mode').addEventListener('click', () => { mode = mode === 'hold' ? 'flick' : 'hold'; darts = []; total = 0; log.textContent = ''; show(); });
+document.getElementById('mode').addEventListener('click', () => {
+  const names = Object.keys(MODES);
+  mode = names[(names.indexOf(mode) + 1) % names.length];
+  darts = []; total = 0; hold = null; flying = null; shown = null; popup = null;
+  show();
+  log.textContent = `${MODES[mode].tip}.`;
+});
 function show() {
-  document.getElementById('score').textContent = `Dart ${Math.min(3, darts.length + 1)} of 3 · ${total}`;
-  document.getElementById('mode').textContent = MODES[mode];
+  document.getElementById('score').textContent = darts.length === 3 ? `Total: ${total}` : `Dart ${darts.length + 1} of 3 · ${total}`;
+  document.getElementById('mode').textContent = MODES[mode].name;
 }
 show();
+log.textContent = `${MODES[mode].tip}.`;
 requestAnimationFrame(frame);
 </script>
 </body>

@@ -2,14 +2,14 @@
 // Everything arriving from another phone passes through parseMessage(), which
 // returns a clean copy or null. Nothing else may be trusted.
 
-import { FORMATS } from './series.js';
+import { FORMATS, PLAYLIST_MIN, PLAYLIST_MAX } from './series.js';
 import { isListed } from '../games/index.js';
 
 export const NAME_LENGTH = 16;
 const MAX_SIZE = 64 * 1024;
 const MAX_ENTRIES = 1000;
 const SEATS = ['host', 'guest'];
-const KINDS = ['game', 'choose', 'starter', 'decider'];
+const KINDS = ['game', 'ban', 'choose', 'starter', 'decider'];
 
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const isText = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
@@ -40,21 +40,27 @@ function parseEntries(v) {
   return entries.includes(null) ? null : entries;
 }
 
-function parseHistory(v) {
+// A playlist has nobody choosing.
+function parseHistory(v, noChooser) {
   if (!Array.isArray(v) || v.length > 12) return null;
-  const ok = v.every((h) => isObject(h) && isText(h.gameId, 30) && [...SEATS, 'draw'].includes(h.winner) && SEATS.includes(h.chooser));
+  const ok = v.every((h) => isObject(h) && isText(h.gameId, 30) && [...SEATS, 'draw'].includes(h.winner) && (noChooser ? h.chooser === null : SEATS.includes(h.chooser)));
   return ok ? v.map(({ gameId, winner, chooser }) => ({ gameId, winner, chooser })) : null;
 }
 
+export const cleanPlaylist = (v) => (Array.isArray(v) && v.length >= PLAYLIST_MIN && v.length <= PLAYLIST_MAX && v.every(isListed) ? [...v] : null);
 const seatOrNull = (v) => (SEATS.includes(v) ? v : null);
 
 export function parseSnapshot(v) {
   if (!isObject(v) || !isText(v.id, 40) || !isText(v.gameId, 30) || !isCount(v.gameNumber) || !SEATS.includes(v.starter)) return null;
   const entries = parseEntries(v.entries);
   const tally = seatCounts(v.tally, ['draw']);
-  const history = parseHistory(v.history);
+  const isPlaylist = v.format === 'playlist';
+  const history = parseHistory(v.history, isPlaylist || v.format === 'single');
+  const playlist = isPlaylist ? cleanPlaylist(v.playlist) : null;
+  if (isPlaylist && !playlist) return null;
+  if (!Array.isArray(v.bans) || v.bans.length > 2 || !v.bans.every(isListed)) return null;
   if (!history || !Object.hasOwn(FORMATS, v.format) || !KINDS.includes(v.kind) || !SEATS.includes(v.firstStarter)) return null;
-  if (v.format !== 'single' && (!SEATS.includes(v.firstChooser) || !SEATS.includes(v.chooser))) return null;
+  if (v.format !== 'single' && !isPlaylist && (!SEATS.includes(v.firstChooser) || !SEATS.includes(v.chooser))) return null;
   if (!entries || !tally || !isObject(v.initial) || !isObject(v.names)) return null;
   return {
     id: v.id,
@@ -66,6 +72,8 @@ export function parseSnapshot(v) {
     firstChooser: seatOrNull(v.firstChooser),
     chooser: seatOrNull(v.chooser),
     pick: isListed(v.pick) ? v.pick : null,
+    bans: [...v.bans],
+    playlist,
     gameId: v.gameId,
     gameNumber: v.gameNumber,
     starter: v.starter,
@@ -113,6 +121,7 @@ const PARSERS = {
   },
   PAUSE: () => ({}),
   RESUME: () => ({}),
+  READING: (m) => (isCount(m.gameNumber) ? { gameNumber: m.gameNumber, on: m.on === true } : null),
   REMATCH: () => ({}),
   QUIT: () => ({}),
 };

@@ -5,14 +5,19 @@ export const GAMES = [
   { id: 'tic-tac-toe', type: 'quick', load: () => import('./tic-tac-toe/index.js') },
   { id: 'four-in-a-row', type: 'quick', load: () => import('./four-in-a-row/index.js') },
   { id: 'dots-and-boxes', type: 'quick', load: () => import('./dots-and-boxes/index.js') },
+  { id: 'nine-mens-morris', type: 'strategy', load: () => import('./nine-mens-morris/index.js') },
+  { id: 'reversi', type: 'strategy', load: () => import('./reversi/index.js') },
+  { id: 'checkers', type: 'strategy', load: () => import('./checkers/index.js') },
   { id: 'pig', type: 'luck', load: () => import('./pig/index.js') },
   { id: 'memory-match', type: 'luck', load: () => import('./memory-match/index.js') },
+  { id: 'dominoes', type: 'hidden', load: () => import('./dominoes/index.js') },
   { id: 'sea-battle', type: 'hidden', load: () => import('./sea-battle/index.js') },
 ];
 
 // Steps between the games of a series. They follow the same contract but
 // can't be chosen.
 export const STEPS = [
+  { id: 'ban', load: () => import('../shell/steps/ban/index.js') },
   { id: 'choose', load: () => import('../shell/steps/choose/index.js') },
   { id: 'throw', load: () => import('../shell/steps/throw/index.js') },
 ];
@@ -27,6 +32,9 @@ export async function loadGame(id) {
   if (!loaded.has(id)) loaded.set(id, (await find(id).load()).default);
   return loaded.get(id);
 }
+
+// A short scripted game for the quick help card.
+export const loadDemo = async (id) => (await import(`./${id}/demo.js`)).default;
 
 // For code that can't wait. Undefined until loadGame() has finished.
 export const getGame = (id) => loaded.get(id);

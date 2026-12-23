@@ -2,7 +2,7 @@
 // Everything kept on this device. All keys start with "dozenDuels." because
 // Ladders & Fangs shares the same address, and so the same storage.
 
-import { cleanName, parseSnapshot } from './messages.js';
+import { cleanName, parseSnapshot, cleanPlaylist } from './messages.js';
 import { randomText } from './rng.js';
 
 const PREFIX = 'dozenDuels.';
@@ -25,7 +25,7 @@ export function write(key, value) {
 }
 
 // ---- settings
-const DEFAULTS = { name: '', rivalName: '', theme: 'auto', timer: false, level: 'normal', format: 'quick5', game: 'tic-tac-toe', mode: 'vanishing', volume: 80, muted: false };
+const DEFAULTS = { name: '', rivalName: '', theme: 'auto', timer: false, level: 'normal', format: 'quick5', game: 'tic-tac-toe', mode: 'vanishing', volume: 80, muted: false, help: 'first', helped: [], playlist: [] };
 let settings = { ...DEFAULTS, ...read('settings.v1') };
 
 export const getSettings = () => settings;
@@ -60,5 +60,6 @@ export function loadSlot(slot) {
     if (!clean) return null;
     saved.match = { ...clean, mode: saved.match.mode, level: saved.match.level };
   }
+  saved.playlist = cleanPlaylist(saved.playlist);
   return slot === 'local' && !saved.match ? null : saved;
 }

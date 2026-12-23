@@ -9,10 +9,11 @@ const OPTIONS = {
   'tic-tac-toe': [{ mode: 'vanishing' }, { mode: 'classic' }, { samePhone: true }],
   choose: [{ available: GAMES.map((g) => g.id) }, { available: ['pig'] }],
   throw: [{ target: 1 }, { target: 2 }],
+  ban: [{ games: GAMES.map((g) => g.id) }],
 };
 const optionsFor = (id) => OPTIONS[id] || [{}];
 // How often Hard should beat Easy. Pig is mostly luck, so it needs more games.
-const STRENGTH = { pig: { total: 400, share: 0.6 }, 'four-in-a-row': { total: 24, share: 0.9 }, 'dots-and-boxes': { total: 24, share: 0.9 } };
+const STRENGTH = { reversi: { total: 20, share: 0.85 }, checkers: { total: 20, share: 0.85 }, 'nine-mens-morris': { total: 20, share: 0.85 }, dominoes: { total: 600, share: 0.55 }, pig: { total: 400, share: 0.6 }, 'four-in-a-row': { total: 24, share: 0.9 }, 'dots-and-boxes': { total: 24, share: 0.9 } };
 const copy = (v) => JSON.parse(JSON.stringify(v));
 
 for (const { id } of [...GAMES, ...STEPS]) {
@@ -49,7 +50,9 @@ for (const { id } of [...GAMES, ...STEPS]) {
     for (const event of [null, {}, { type: 'mark' }, { type: 'mark', seat: 'host', cell: 99 }, { type: 'mark', seat: 'host', cell: '1' },
       { type: 'mark', seat: 'host', cell: -1 }, { type: 'drop', seat: 'host', col: 7 }, { type: 'drop', seat: 'host', col: '0' },
       { type: 'line', seat: 'host', line: 40 }, { type: 'flip', seat: 'host', card: 24 }, { type: 'roll', seat: 'host', die: 7 }, { type: 'bank', seat: 'host' },
-      { type: 'choose', seat: 'host', gameId: 'nope' }, { type: 'throw', seat: 'host', choice: 'nope' }, { type: 'shoot', seat: 'host', cell: 3 }, { type: 'place', seat: 'host', ships: 'x' }, { type: 'place', seat: 'host', ships: [null, {}, 1, []] }]) {
+      { type: 'choose', seat: 'host', gameId: 'nope' }, { type: 'ban', seat: 'host', gameId: 'nope' }, { type: 'disc', seat: 'host', cell: 0 },
+      { type: 'move', seat: 'host', from: 40, to: 26 }, { type: 'slide', seat: 'host', from: 0, to: 1 }, { type: 'remove', seat: 'host', at: 0 }, { type: 'put', seat: 'host', to: 24 },
+      { type: 'tile', seat: 'host', tile: 28, end: 'right' }, { type: 'draw', seat: 'host' }, { type: 'throw', seat: 'host', choice: 'nope' }, { type: 'shoot', seat: 'host', cell: 3 }, { type: 'place', seat: 'host', ships: 'x' }, { type: 'place', seat: 'host', ships: [null, {}, 1, []] }]) {
       assert.equal(game.reduce(state, event), state);
     }
   });

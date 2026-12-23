@@ -4,7 +4,18 @@
 
 import { other } from './sync.js';
 
-export const FORMATS = { single: { games: 1 }, quick5: { games: 5, strategyLimit: 1 } };
+export const FORMATS = {
+  single: { games: 1 },
+  quick5: { games: 5, strategyLimit: 1, bans: 2 },
+  ten: { games: 10, bans: 2 },
+  playlist: { games: null }, // as many as are on the list
+};
+export const PLAYLIST_MIN = 2;
+export const PLAYLIST_MAX = 12;
+
+// Bans only happen when enough games would be left, so not in a Ten until
+// all twelve games are built.
+export const hasBans = (format, games) => !!FORMATS[format].bans && games.length - FORMATS[format].bans >= FORMATS[format].games;
 
 const WIN = 3;
 const DRAW = 1;
@@ -47,9 +58,9 @@ export function nextChooser(history, games, firstChooser) {
 }
 
 // games: the full list of { id, type }.
-export function availableGames(history, format, games) {
+export function availableGames(history, format, games, bans = []) {
   const played = new Set(history.map((h) => h.gameId));
   const strategy = games.filter((g) => g.type === 'strategy' && played.has(g.id)).length;
   const locked = strategy >= (FORMATS[format].strategyLimit ?? Infinity);
-  return games.filter((g) => !played.has(g.id) && !(locked && g.type === 'strategy')).map((g) => g.id);
+  return games.filter((g) => !played.has(g.id) && !bans.includes(g.id) && !(locked && g.type === 'strategy')).map((g) => g.id);
 }

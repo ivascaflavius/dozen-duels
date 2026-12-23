@@ -1,0 +1,106 @@
+import { h, drawing } from '../../shell/dom.js';
+import { disc3d } from '../../shell/icons.js';
+import { movePiece } from '../../shell/touch.js';
+import { T } from '../../text.js';
+import { movesFor, pointsOf, inMill } from './rules.js';
+
+const text = T.morris;
+const REACH = 9; // how far from a point a finger may be, on a 100-wide board
+const RINGS = [8, 22, 36];
+// Clockwise from the top left corner, as in the rules.
+const POINTS = RINGS.flatMap((edge) => {
+  const far = 100 - edge;
+  return [[edge, edge], [50, edge], [far, edge], [far, 50], [far, far], [50, far], [edge, far], [edge, 50]];
+});
+const LINES = `${RINGS.map((edge) => `<rect x="${edge}" y="${edge}" width="${100 - 2 * edge}" height="${100 - 2 * edge}" rx="1"/>`).join('')}<path d="M50 8v28M50 64v28M8 50h28M64 50h28"/>${POINTS.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.900"/>`).join('')}`;
+
+export function mount(root, { onMove }) {
+  let view = null;
+  let moves = [];
+  let dragged = false;
+  const tap = (p) => {
+    const single = moves.find((m) => (m.type === 'put' && m.to === p) || (m.type === 'remove' && m.at === p));
+    if (single) onMove(single);
+    else input.tap(p);
+  };
+  const points = POINTS.map(([x, y], p) => h('button', { class: 'point', type: 'button', style: `left:${x}%;top:${y}%`, onclick: (e) => { if (e.detail === 0) tap(p); } }));
+  const board = h('div', { class: 'morris board' }, drawing(`<svg viewBox="0 0 100 100">${LINES}</svg>`), points);
+  const hands = { host: h('div', { class: 'reserve' }), guest: h('div', { class: 'reserve' }) };
+  const hint = h('p', { class: 'hint', 'aria-live': 'polite' });
+  root.append(h('div', { class: 'center-area' }, h('div', { class: 'reserves' }, hands.host, hands.guest), board, hint));
+
+  function spotAt(e) {
+    const box = board.getBoundingClientRect();
+    const x = ((e.clientX - box.left) / box.width) * 100;
+    const y = ((e.clientY - box.top) / box.height) * 100;
+    let best = null;
+    let near = REACH;
+    POINTS.forEach(([px, py], p) => { const far = Math.hypot(px - x, py - y); if (far < near) { near = far; best = p; } });
+    return best;
+  }
+  const input = movePiece(board, {
+    spotAt,
+    moves: () => moves.filter((m) => m.type === 'slide'),
+    onSelect: () => mark(),
+    onDrag(p, dx, dy) {
+      points[p].classList.toggle('held', dx !== null);
+      if (points[p].firstChild) points[p].firstChild.style.translate = dx === null ? '' : `${dx}px ${dy}px`;
+    },
+    onMove(move, wasDragged) { dragged = wasDragged; onMove({ type: 'slide', ...move }); },
+  });
+  // Placing and removing are single taps, so they skip the piece mover.
+  let pressed = null;
+  board.addEventListener('pointerdown', (e) => { pressed = moves.length && moves[0].type !== 'slide' ? spotAt(e) : null; });
+  board.addEventListener('pointerup', (e) => { if (pressed !== null && spotAt(e) === pressed) tap(pressed); pressed = null; });
+
+  function mark() {
+    const targets = moves.filter((m) => m.type === 'slide' && m.from === input.from).map((m) => m.to);
+    points.forEach((el, p) => {
+      el.classList.toggle('chosen', p === input.from);
+      el.classList.toggle('open', targets.includes(p) || moves.some((m) => m.type === 'put' && m.to === p));
+      el.classList.toggle('target', moves.some((m) => m.type === 'remove' && m.at === p));
+    });
+  }
+
+  function message(names) {
+    if (!moves.length) return view.removing ? text.taking(names[view.turn]) : '';
+    if (view.removing) return text.take;
+    if (moves[0].type === 'put') return text.place(view.hand[view.seat]);
+    return pointsOf(view.board, view.seat).length === 3 ? text.fly : text.slide;
+  }
+
+  return {
+    update(next, { canAct, names }) {
+      const before = view;
+      view = next;
+      moves = canAct ? movesFor(view) : [];
+      const { last } = view;
+      const isNew = before && JSON.stringify(before.board) !== JSON.stringify(view.board);
+      points.forEach((el, p) => {
+        const owner = view.board[p];
+        if (!before || before.board[p] !== owner) {
+          el.replaceChildren(...(owner ? [disc3d(owner)] : []));
+          if (isNew && owner && last.type === 'slide' && !dragged) {
+            el.firstChild.classList.add('slid');
+            // In widths of the piece itself.
+            el.firstChild.style.setProperty('--dx', (POINTS[last.from][0] - POINTS[p][0]) / 12);
+            el.firstChild.style.setProperty('--dy', (POINTS[last.from][1] - POINTS[p][1]) / 12);
+          } else if (isNew && owner && !dragged) el.firstChild.classList.add('placed');
+        }
+        el.classList.toggle('last', last?.to === p && !!owner);
+        el.classList.toggle('milled', !!owner && inMill(view.board, p));
+        el.disabled = !canAct;
+        el.setAttribute('aria-label', text.point(p + 1, owner && names[owner]));
+      });
+      if (isNew) dragged = false;
+      for (const [seat, el] of Object.entries(hands)) {
+        el.setAttribute('aria-label', text.left(names[seat], view.hand[seat]));
+        if (el.childElementCount !== view.hand[seat]) el.replaceChildren(...Array.from({ length: view.hand[seat] }, () => disc3d(seat)));
+      }
+      input.select(null);
+      mark();
+      hint.textContent = message(names);
+    },
+    destroy() { root.replaceChildren(); },
+  };
+}
