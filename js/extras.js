@@ -1,8 +1,9 @@
 // extras.js
-// The screens around the games: the daily challenge, records, backup and
-// installing. main.js passes in what they need to move around.
+// The screens around the games: the daily challenge, records, backup,
+// installing and About. main.js passes in what they need to move around.
 
 import { T } from './text.js';
+import { APP_VERSION } from './version.js';
 import { h, piece } from './shell/dom.js';
 import { gameIcon, labeled, sign } from './shell/icons.js';
 import { allRecords, forgetRecords } from './shell/records.js';
@@ -11,6 +12,7 @@ import { makeBackup, restoreBackup } from './shell/backup.js';
 import { changeSettings } from './shell/save.js';
 import * as Updates from './shell/updates.js';
 
+const REPOSITORY = 'https://github.com/ivascaflavius/dozen-duels';
 const MARKS = { host: '🟩', guest: '🟥', draw: '⬜' };
 
 export function shareText(day, result, address) {
@@ -77,6 +79,16 @@ export function createExtras({ button, go, render, openDialog, closeDialog, star
         daily.played > 0 && [h('p', { class: 'field-label' }, sign('calendar'), T.records.daily), h('section', { class: 'record' }, h('p', {}, T.records.dailyLine(daily)), daily.streak > 0 && h('p', { class: 'note' }, T.daily.streak(daily.streak)))],
         (people.length > 0 || computer.length > 0) && h('p', { class: 'note' }, T.records.note),
         h('div', { class: 'stack end' }, button('save', T.records.backup, () => openDialog('backup')), button('back', T.back, () => go('menu'), 'quiet')));
+    },
+
+    about() {
+      const link = (icon, words, href) => h('a', { class: 'btn', href, target: '_blank', rel: 'noopener' }, labeled(icon, words));
+      return h('div', { class: 'page about' },
+        h('header', { class: 'logo' }, h('div', { class: 'logo-pieces' }, piece('host'), piece('guest')), h('h2', {}, T.title), h('p', {}, T.about.version(APP_VERSION))),
+        h('p', { class: 'big' }, T.about.author), h('p', {}, T.about.games),
+        h('h3', {}, T.about.privacyTitle), h('p', {}, T.about.privacy),
+        h('h3', {}, T.about.creditsTitle), h('p', {}, T.about.credits), h('p', {}, T.about.license),
+        h('div', { class: 'stack end' }, link('code', T.about.source, REPOSITORY), link('list', T.about.readLicense, `${REPOSITORY}/blob/main/LICENSE`), button('back', T.back, () => go('menu'), 'quiet')));
     },
   };
 

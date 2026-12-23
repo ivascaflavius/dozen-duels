@@ -8,7 +8,7 @@ const TRYSTERO_URL = 'https://esm.sh/trystero@0.20.0/es2022/torrent.bundle.mjs';
 const APP_ID = 'dozen-duels-v1'; // never the same as Ladders & Fangs
 // Checked in December 2026. Two of Trystero's own four no longer answer.
 const SERVERS = ['wss://tracker.webtorrent.dev', 'wss://tracker.openwebtorrent.com', 'wss://tracker.novage.com.ua'];
-// No TURN relay yet: stage 1 measures whether one is needed (SPEC 9).
+// No TURN relay, so some mobile networks may block the connection (SPEC 9).
 const RTC_CONFIG = {
   iceServers: [
     { urls: 'stun:stun.l.google.com:19302' },

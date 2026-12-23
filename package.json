@@ -1,7 +1,8 @@
 {
   "name": "dozen-duels",
-  "version": "0.5.0",
+  "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Twelve quick two-player games: online, on one phone, or against the computer.",
   "type": "module",
   "scripts": {

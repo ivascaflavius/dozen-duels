@@ -108,7 +108,7 @@ test('a rematch swaps who starts and keeps the tally', async () => {
 });
 
 test('Back does the right thing everywhere', () => {
-  const cases = [['menu', null, 'exit'], ['menu', 'settings', 'close-dialog'], ['setup', null, 'menu'], ['join', null, 'menu'],
+  const cases = [['menu', null, 'exit'], ['menu', 'settings', 'close-dialog'], ['setup', null, 'menu'], ['join', null, 'menu'], ['about', null, 'menu'], ['records', null, 'menu'], ['daily', null, 'menu'],
     ['waiting', null, 'cancel-room'], ['connecting', null, 'cancel-room'], ['waiting', 'details', 'close-dialog'], ['game', null, 'pause'],
     ['game', 'pause', 'resume'], ['game', 'confirm', 'close-dialog'], ['game', 'cover', 'pause'], ['game', 'waiting', 'pause'], ['game', 'result', 'leave-result']];
   for (const [screen, dialog, expected] of cases) assert.equal(backAction({ screen, dialog }), expected, `${screen} / ${dialog}`);

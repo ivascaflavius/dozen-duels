@@ -23,6 +23,7 @@ export const T = {
     settings: 'Settings',
     daily: 'Daily',
     records: 'Records',
+    about: 'About',
     update: 'Update the game',
     install: 'Install the game',
   },
@@ -90,6 +91,20 @@ export const T = {
     later: 'Not now',
     steps: ['Tap your browser’s Share button. It may be behind the “…” button.', 'Choose “Add to Home Screen”.', 'Tap “Add”.'],
     records: 'The installed game may start with empty records. To bring yours along, copy a backup first and restore it there.',
+  },
+
+  about: {
+    title: 'About',
+    author: 'An idea by Flavius Ivasca, expanded and built using AI.',
+    games: 'Twelve quick games for two, made to feel like one wooden toy box.',
+    privacyTitle: 'Privacy',
+    privacy: 'Names, settings, records and matches stay on your phone. Playing online connects the two phones directly, so the other player, and the services that help you find each other, can see your internet address.',
+    creditsTitle: 'Credits and license',
+    credits: 'Online play uses Trystero by Dan Motzenbecker, under the MIT license.',
+    license: 'Dozen Duels is free to use, copy and change, also under the MIT license.',
+    source: 'Source code',
+    readLicense: 'Read the license',
+    version: (v) => `Version ${v}`,
   },
 
   update: {
@@ -327,8 +342,6 @@ export const T = {
     themes: { auto: 'Match phone', light: 'Light', dark: 'Dark' },
     timer: 'Turn timer when playing on this phone',
     timerHint: 'Always on for online games.',
-    about: 'Playing online connects the two phones directly, so each can see the other’s internet address. Names, settings and matches stay on your phone.',
-    version: (v) => `Version ${v}`,
   },
 
   details: {

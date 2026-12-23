@@ -211,3 +211,9 @@ test('the offline copy holds every file, and publishing copies it all', () => {
   assert.deepEqual(listed.map((f) => f.split('/')[0]).filter((f) => f !== '.' && !copy.includes(f)), []);
   assert.ok(copy.includes('sw.js'));
 });
+
+test('the picture shown when the link is shared exists and gets published', () => {
+  const image = readFileSync('index.html', 'utf8').match(/og:image" content="https:\/\/ivascaflavius\.github\.io\/dozen-duels\/([^"]+)"/)[1];
+  assert.ok(existsSync(image));
+  assert.ok(readFileSync('.github/workflows/pages.yml', 'utf8').includes(`cp ${image} _site/`));
+});

@@ -1,8 +1,6 @@
 # Dozen Duels: specification
 
-Status: stages 1 to 5 are built, and stage 5 awaits its tests on real phones (see 8). Last updated 2026-12-23.
-
-**†** marks a detail chosen as a sensible default rather than discussed one by one. Change any of them freely, ideally before the game in question is built.
+How the game works and why it's built the way it is. For playing it and running the code, see the [README](README.md).
 
 ## 1. Overview
 
@@ -19,11 +17,11 @@ The individual games are familiar and free elsewhere. What makes this worth play
 - No accounts and no game server. A static site on GitHub Pages.
 - Everything except online play works offline.
 
-**Out of scope for version one**
+**Out of scope**
 - Playing with strangers, public lobbies, global leaderboards
 - More than two players, spectators, free-text chat
 - Protection against a determined cheater (see 5.6)
-- Twist cards, wagers, computer characters, unlockable themes (see 7)
+- Twist cards, wagers, computer characters, unlockable themes, reactions (see 7)
 
 ## 2. Ways to play
 
@@ -43,7 +41,7 @@ The individual games are familiar and free elsewhere. What makes this worth play
 | **Quick 5** | 5 | One each | See 3.2 |
 | **Ten** | 10 | One each | See 3.2 |
 | **Full Dozen** | All 12 | None | See 3.2 |
-| **Playlist** | 2 to 12, in a set order, repeats allowed† | None | The host, up front |
+| **Playlist** | 2 to 12, in a set order, repeats allowed | None | The host, up front |
 
 ## 3. Match rules
 
@@ -52,45 +50,45 @@ The individual games are familiar and free elsewhere. What makes this worth play
 - Win: **3 points**. Draw: **1 point each**. Loss: 0.
 - The **final game is worth double**: 6 for a win, 2 each for a draw.
 - Most points wins the match.
-- If someone's lead is bigger than the points still available, the match ends there.†
-- If points are level at the end, **Rock Paper Scissors** decides it, first to 2 (see 3.6).†
+- If someone's lead is bigger than the points still available, the match ends there.
+- If points are level at the end, **Rock Paper Scissors** decides it, first to 2 (see 3.6).
 
 A single game awards no points, only a win, loss or draw.
 
 ### 3.2 Choosing games
 
-1. In Quick 5 and Ten, each player secretly bans one game or taps **Skip** to ban nothing. Choices are revealed together. If both ban the same game, only that game is removed.† Running out of time counts as Skip.† Bans only happen when enough games would be left to fill the match, so a Ten has none until all 12 games exist.
-2. A coin toss decides who chooses the first game.†
-3. After that, **the loser of the last game chooses**. After a draw, the player behind on points chooses. If points are level too, it's whoever didn't choose last.†
+1. In Quick 5 and Ten, each player secretly bans one game or taps **Skip** to ban nothing. Choices are revealed together. If both ban the same game, only that game is removed. Running out of time counts as Skip. Bans only happen when enough games would be left to fill the match.
+2. A coin toss decides who chooses the first game.
+3. After that, **the loser of the last game chooses**. After a draw, the player behind on points chooses. If points are level too, it's whoever didn't choose last.
 4. No game is played twice in a series, except in a Playlist.
 5. **Surprise me** picks at random from what's allowed.
 6. A **Quick 5 contains at most one Strategy game**. Once one is played, the others are locked for that match.
 
-The computer bans and chooses at random from what's allowed. It never skips its ban.†
+The computer bans and chooses at random from what's allowed. It never skips its ban.
 
 ### 3.3 Who goes first
 
-- A coin toss decides who starts the first game, then it alternates from game to game.†
+- A coin toss decides who starts the first game, then it alternates from game to game.
 - **The final game of a series is the exception:** a single Rock Paper Scissors throw decides who starts (see 3.6). It's worth double, and in a series with an odd number of games the player who started the first would otherwise start the last as well.
 - A rematch of a single game swaps the starter.
 
 ### 3.4 Time limits
 
-- **Online:** 30 seconds per decision.† Each phone runs only its own player's clock.
+- **Online:** 30 seconds per decision. Each phone runs only its own player's clock.
 - **Same phone and computer:** off by default, available in Settings.
 - When time runs out, the game plays a random legal move for you. Exceptions are listed under each game.
-- Three timeouts in a row forfeits that game.†
+- Three timeouts in a row forfeits that game.
 
 ### 3.5 Leaving and pausing
 
-- If a connection drops, the other player sees a 45-second countdown. After that they can keep waiting or claim the match.†
+- If a connection drops, the other player sees a 45-second countdown. After that they can keep waiting or claim the match.
 - Pausing online pauses both players, and the other side sees why. A round of Shooting Gallery can't be paused, but the time between rounds can.
-- Quitting deliberately counts as losing the match.†
-- **Undo** is available against the computer only. It takes back your last move and the computer's reply, but never a die roll, a flipped card, a drawn tile, a shot or a throw, since those reveal something or test skill.† So it's offered in Tic-Tac-Toe, Four in a Row, Dots and Boxes, Nine Men's Morris, Reversi and Checkers. Not in the daily challenge, nor once a game is over.
+- Quitting deliberately counts as losing the match.
+- **Undo** is available against the computer only. It takes back your last move and the computer's reply, but never a die roll, a flipped card, a drawn tile, a shot or a throw, since those reveal something or test skill. So it's offered in Tic-Tac-Toe, Four in a Row, Dots and Boxes, Nine Men's Morris, Reversi and Checkers. Not in the daily challenge, nor once a game is over.
 
 ### 3.6 Rock Paper Scissors
 
-Both players choose secretly and the choices are revealed together. Matching choices are replayed. If time runs out, a choice is made at random.†
+Both players choose secretly and the choices are revealed together. Matching choices are replayed. If time runs out, a choice is made at random.
 
 | Used for | Format | On the same phone |
 |---|---|---|
@@ -102,7 +100,7 @@ It isn't used to settle drawn games, which score 1 point each. Darts and Pig hav
 
 ## 4. The games
 
-Lengths are estimates until playtested. "Starter" means the player going first under 3.3.
+Lengths are estimates. "Starter" means the player going first under 3.3.
 
 | # | Game | Type | Length | Secrets |
 |---|---|---|---|---|
@@ -114,10 +112,10 @@ Lengths are estimates until playtested. "Starter" means the player going first u
 | 6 | Checkers | Strategy | 10 min | No |
 | 7 | Pig | Luck and memory | 3 min | No |
 | 8 | Memory Match | Luck and memory | 3 min | No |
-| 9 | Dominoes | Luck and memory | 5 min | Yes |
+| 9 | Dominoes | Hidden information | 5 min | Yes |
 | 10 | Sea Battle | Hidden information | 5 min | Yes |
 | 11 | Darts | Touch skill | 3 min | No |
-| 12 | Shooting Gallery | Touch skill | 1 min | No |
+| 12 | Shooting Gallery | Touch skill | 2 min | No |
 
 Computer levels follow one pattern: **Easy** makes obvious mistakes, **Normal** is a fair opponent for a casual player, and **Hard** plays well but never uses information a human wouldn't have.
 
@@ -125,17 +123,17 @@ Computer levels follow one pattern: **Easy** makes obvious mistakes, **Normal** 
 - 3×3 grid. Three in a row wins a round. Best of three rounds: one player starts the first and the other starts the second. If a third is needed, **Rock Paper Scissors** decides who starts it (see 3.6).
 - **Vanishing mode:** each player has at most three marks. Placing a fourth removes your oldest first, then the line is checked. You can't place into the square being vacated. The mark about to vanish is shown faded.
 - **Classic mode:** normal rules. If rounds won are equal after three, the game is a draw.
-- A series always uses Vanishing, because Classic is usually a draw between experienced players. A single game lets you choose.†
-- A Vanishing round with no winner after 40 marks is a drawn round.†
+- A series always uses Vanishing, because Classic is usually a draw between experienced players. A single game lets you choose.
+- A Vanishing round with no winner after 40 marks is a drawn round.
 - **Computer:** Easy often plays at random, Normal looks two moves ahead, Hard searches deeper.
 
 ### 4.2 Four in a Row
-- 7 columns by 6 rows.† Discs fall to the lowest free space. Four in a line in any direction wins. A full board is a draw.
+- 7 columns by 6 rows. Discs fall to the lowest free space. Four in a line in any direction wins. A full board is a draw.
 - **Touch:** tap or drag over a column to preview, release to drop.
 - **Computer:** look-ahead search, deeper at higher levels.
 
 ### 4.3 Dots and Boxes
-- 4×4 boxes (5×5 dots).† Draw one line per turn. Completing a box claims it and gives you another turn.
+- 4×4 boxes (5×5 dots). Draw one line per turn. Completing a box claims it and gives you another turn.
 - Most boxes wins. 8 each is a draw.
 - **Touch:** tap near a line. The nearest free line highlights before you lift your finger.
 - **Computer:** Easy takes boxes when it sees them, Normal avoids giving them away, Hard also counts chains.
@@ -143,9 +141,9 @@ Computer levels follow one pattern: **Easy** makes obvious mistakes, **Normal** 
 ### 4.4 Nine Men's Morris
 - Standard 24-point board, 9 pieces each.
 - **Place** pieces in turn, then **slide** them along lines to a neighboring point. With only three pieces left, yours may **fly** to any free point.
-- Three in a line is a mill, and lets you remove one rival piece. It can't come from a mill unless they all are. Closing two mills at once still removes only one.†
+- Three in a line is a mill, and lets you remove one rival piece. It can't come from a mill unless they all are. Closing two mills at once still removes only one.
 - You lose with fewer than three pieces after the placing phase, or with no legal move.
-- **Draw:** the same position three times, or 25 moves each without a removal.†
+- **Draw:** the same position three times, or 25 moves each without a removal.
 - **Computer:** look-ahead search scoring mills, mobility and pieces.
 
 ### 4.5 Reversi
@@ -156,54 +154,54 @@ Computer levels follow one pattern: **Easy** makes obvious mistakes, **Normal** 
 - **Computer:** Easy grabs discs, Normal values corners and edges, Hard searches with mobility scoring.
 
 ### 4.6 Checkers
-- 8×8 board, 12 pieces each, on dark squares.†
+- 8×8 board, 12 pieces each, on dark squares.
 - Ordinary pieces move and capture diagonally forward. Kings move and capture one step in both directions.
 - **Captures are mandatory**, including every further jump in a chain. If there are several, you choose. Pieces that must capture are highlighted.
 - Reaching the far row makes a king and ends the turn.
 - You lose with no pieces or no legal move.
-- **Draw:** the same position three times, or 40 moves each without a capture or an ordinary piece advancing.†
+- **Draw:** the same position three times, or 40 moves each without a capture or an ordinary piece advancing.
 - **Computer:** look-ahead search that follows captures through to the end.
 
 ### 4.7 Pig
 - One die. Roll as often as you like to build a turn total, then **bank** it. Roll a 1 and the turn total is lost.
-- First to **50**, with equal turns: if the starter gets there first, the other player has one last turn.† Highest banked score wins. If level, each takes one more turn until it isn't.†
-- **Timeout:** banks the current total, or rolls once if it's zero.†
+- First to **50**, with equal turns: if the starter gets there first, the other player has one last turn. Highest banked score wins. If level, each takes one more turn until it isn't.
+- **Timeout:** banks the current total, or rolls once if it's zero.
 - **Computer:** Easy banks at erratic totals, Normal banks near 20, Hard adjusts to both scores.
 
 ### 4.8 Memory Match
-- 24 cards, 12 pairs, laid out 4 across by 6 down.†
+- 24 cards, 12 pairs, laid out 4 across by 6 down.
 - Flip two. A match keeps the pair and gives you another go. Otherwise both flip back after about a second and the turn passes.
 - Most pairs wins. 6 each is a draw.
 - Pictures differ in shape as well as color.
 - **Computer:** remembers cards it has seen, with a chance of forgetting. It never looks at a card that hasn't been flipped.
 
 ### 4.9 Dominoes
-- Double-six set, 28 tiles. 7 each, 14 in the stock.†
+- Double-six set, 28 tiles. 7 each, 14 in the stock.
 - The starter plays any tile, then players match either end of the line.
-- If you can't play, draw until you can. If the stock is empty, you pass. If you can play, you must.†
-- First to empty their hand wins. If both are blocked, the lowest pip total wins; equal is a draw. One hand per game.†
+- If you can't play, draw until you can. If the stock is empty, you pass. If you can play, you must.
+- First to empty their hand wins. If both are blocked, the lowest pip total wins; equal is a draw. One hand per game.
 - **Same phone:** the screen is covered between turns.
 - **Computer:** Easy plays at random, Normal sheds heavy tiles, Hard also tracks which numbers you couldn't match.
 
 ### 4.10 Sea Battle
-- Each player has an **8×8 sea** and four ships of length **4, 3, 3 and 2**.† Smaller than the traditional board, so it stays short and squares are big enough to tap.
-- Ships lie across or down, and may touch.† Placement has a 60-second limit online and a Shuffle button. Unplaced ships are placed at random.
-- One shot per turn, and **a hit gives you another shot**.† Sinking a ship is announced. Sink all four to win. There are no draws.
+- Each player has an **8×8 sea** and four ships of length **4, 3, 3 and 2**. Smaller than the traditional board, so it stays short and squares are big enough to tap.
+- Ships lie across or down, and may touch. Placement has a 60-second limit online and a Shuffle button. Unplaced ships are placed at random.
+- One shot per turn, and **a hit gives you another shot**. Sinking a ship is announced. Sink all four to win. There are no draws.
 - **Same phone:** the screen is covered before each player's placement and at each change of turn.
 - **Computer:** Easy shoots mostly at random, Normal follows up hits, Hard also targets where the remaining ships could fit.
 
 ### 4.11 Darts
 - Standard board. Three rounds of three darts each, highest total wins.
 - Singles score 1 to 20, with double and triple rings, 25 for the outer bull and 50 for the bull.
-- **Touch:** hold and drag to aim. The sight drifts, and drifts more the longer you hold.† Each hold drifts differently, so it can't be learned by heart. An arrow shows the angle and a gauge the power, and both stay up after the throw to learn from. Flick up to throw. A flick that's too soft lands low, too hard lands high. Lifting without a flick doesn't throw.
-- If level, one extra dart each, up to three times, then it's a draw.†
+- **Touch:** hold and drag to aim. The sight drifts, and drifts more the longer you hold. Each hold drifts differently, so it can't be learned by heart. An arrow shows the angle and a gauge the power, and both stay up after the throw to learn from. Flick up to throw. A flick that's too soft lands low, too hard lands high. Lifting without a flick doesn't throw.
+- If level, one extra dart each, up to three times, then it's a draw.
 - **Timeout:** throws at the current aim, or loosely toward the middle if nothing is being aimed.
 - **Keyboard:** arrow keys aim, Space throws.
 - **Computer:** picks a target and misses by a random amount that shrinks with difficulty.
 
 ### 4.12 Shooting Gallery
-- Players take turns at the same stall, four rounds each.† A round is six shots in eight seconds,† after a short "Ready?". Tap moving targets to hit them. Highest score wins; equal is a draw.
-- Starting values:†
+- Players take turns at the same stall, four rounds each. A round is six shots in eight seconds, after a short "Ready?". Tap moving targets to hit them. Highest score wins; equal is a draw.
+- Targets:
 
 | Target | Points | Behavior |
 |---|---|---|
@@ -212,17 +210,17 @@ Computer levels follow one pattern: **Easy** makes obvious mistakes, **Normal** 
 | Gold star | 50 | Rare, very quick |
 | Decoy (duckling) | −20 | Looks friendly; leave it alone |
 
-- A round ends with the sixth shot or when time is up. Then you watch the other player's round while your own shots are loaded again. A score can't go below zero.†
+- A round ends with the sixth shot or when time is up. Then you watch the other player's round while your own shots are loaded again. A score can't go below zero.
 - **Watching:** the same in every mode. You see the other player's targets, every hit and every miss as they happen.
 - **Fair rounds:** in each round, whoever shoots second gets targets with the same values, speeds and timing on different paths, so it's fair but not a preview.
 - Each round starts when its player taps Start, which leaves time to hand over a shared phone. Out of time, it starts by itself.
 - **Online:** both phones work out the targets from the same seed. The shooter's phone judges the aim and sends each shot.
-- Leaving the app or reloading the page doesn't stop the clock.† Points already scored are kept.
+- Leaving the app or reloading the page doesn't stop the clock. Points already scored are kept.
 - **Computer:** a time between shots and a hit chance for each target. It shoots its round live.
 - Use original art and this name. Nothing should resemble Nintendo's Duck Hunt.
 
 ### Names
-Use the generic names above. Avoid Connect Four, Battleship, Othello and Duck Hunt, which are other companies' brands.
+Games go by the generic names above. Avoid Connect Four, Battleship, Othello and Duck Hunt, which are other companies' brands.
 
 ## 5. Technical design
 
@@ -235,12 +233,13 @@ Use the generic names above. Avoid Connect Four, Battleship, Othello and Duck Hu
 ### 5.2 Layout
 
 ```
-index.html  style.css
+index.html  style.css  LICENSE
 manifest.webmanifest  icons/   what installing needs
 sw.js                offline copy of every file
+art/                 the cover and the README's screenshots
 js/
   main.js            startup, menus, dialogs
-  extras.js          daily challenge, records, backup and install screens
+  extras.js          daily challenge, records, backup, install and About screens
   text.js            all wording
   version.js         bump when messages, events or states change shape
   shell/
@@ -277,8 +276,6 @@ The shell never contains rules for a particular game, and a game never touches t
 ```js
 export default {
   id: 'sea-battle',
-  name: 'Sea Battle',
-  type: 'hidden',            // quick | strategy | luck | hidden | skill
   hasSecrets: true,          // use the "pass the phone" cover
 
   // Rules: pure, with no DOM, clock, network or unseeded randomness
@@ -299,10 +296,15 @@ export default {
   computerWait(view, seat, level), // optional; for games against the clock
   canUndo(event),            // optional; true if taking this move back gives nothing away
 
+  computerPause,             // optional; milliseconds before the computer moves
+  soundFor(state, event),    // which sound a move makes
+
   // Screen
-  mount(root, { onMove, playSound, settings }),   // -> { update(view, { canAct, names }), destroy() }
+  mount(root, { onMove, playSound, settings }),   // -> { update(view, { canAct, names, ... }), destroy() }
 };
 ```
+
+Its type and how to load it are listed in `games/index.js`, and its name and wording are in `text.js`.
 
 Rules that matter:
 - **Luck happens once.** Dice, shuffles and throws are decided by the acting player's phone in `prepare`, then travel inside the event. Both phones run the same `reduce` and reach the same state.
@@ -311,7 +313,7 @@ Rules that matter:
 - **Physical games send results.** The thrower's phone works out where a dart lands; the other phone only animates it.
 - **Touch games validate structure, not skill.** `legalMoves` returns the kind of move allowed, such as "throw a dart".
 - **When both seats are active,** events must give the same result in either order. Keep each player's part of the state separate.
-- **The computer answers within 300 ms** on a mid-range phone, plus a deliberate pause.†
+- **The computer answers within 300 ms** on a mid-range phone, plus a deliberate pause.
 
 ### 5.4 Online messages
 
@@ -320,13 +322,13 @@ Rules that matter:
 | `HELLO` | Host tells a phone that arrives it's the host, with its app version |
 | `JOIN` | Guest answers with name, player ID and app version |
 | `WELCOME` / `ROOM_FULL` | Host accepts the first guest, with a pair key if they're new, and turns away anyone else |
-| `EVENT` | A game move or match action (ban, choose, next game) |
+| `EVENT` | A game move or match action (ban, choose, Rock Paper Scissors) |
 | `SYNC` / `MISSING` | Compare progress after a reconnect, then send what's missing |
 | `SNAPSHOT` | The full match, if one side has lost it |
 | `PAUSE` / `RESUME` / `QUIT` | Match control |
 | `READING` | A player has the quick help open, or has finished with it |
+| `NEXT` | Guest asks the host to move the series on |
 | `REMATCH` | Guest asks the host for another game |
-| `EMOTE` | One of a fixed set of reactions, sent by number |
 
 Every `EVENT` carries `matchId`, `gameNumber`, `seat`, `n` (that seat's own counter) and `after` (how many of the other seat's events had been applied). A phone:
 - accepts events only from the locked-in opponent, and only for the opponent's seat
@@ -338,13 +340,13 @@ Every `EVENT` carries `matchId`, `gameNumber`, `seat`, `n` (that seat's own coun
 **Playing again without a code.** The first time two people connect, the host creates a long random **pair key** and sends it to the guest. Both phones keep it with that friend's record.
 - The menu then shows "Play with Ana". Both players tap it and meet in a private room worked out from the pair key.
 - Both need the app open at the same time. The waiting screen says so, and offers a normal room code instead.
-- If both arrive together, the player whose ID sorts first is the host.†
+- If both arrive together, the player whose ID sorts first is the host.
 - Player IDs alone aren't used for this, because a shared friend would know both.
 - Removing a friend deletes the pair key.
 
 **Incoming messages are untrusted.**
 - Check the type, size and shape of every message, and ignore anything malformed.
-- Limit names to 16 characters† and only ever show them as plain text.
+- Limit names to 16 characters and only ever show them as plain text.
 - Check a received snapshot before using it.
 - A bad message never crashes or ends the match.
 
@@ -358,25 +360,22 @@ Phones drop connections whenever the player switches apps, so this is a core fea
 - A guest is recognized by a random player ID stored on their phone, so they can get back into a locked room.
 - If the app versions don't match, both are asked to refresh.
 
+**Finding each other.** `network.js` works around a few things that aren't obvious from the code:
+- Each connection runs in a hidden frame of its own. Browsers hide a phone's local address behind a temporary name, and a name more than about two minutes old may no longer be found. A new frame gets a fresh one.
+- Trystero repeats a failed attempt only every minute or two, so the app reopens the room itself: every 16 seconds for the guest, every minute for the host. The different times keep both from restarting together.
+- It lists its own matchmaking servers, because some of Trystero's defaults have stopped answering. Check them now and then.
+
 ### 5.6 Fairness and privacy
 
 - With no referee server, both phones hold the full state, and secrets are only hidden on screen. Someone with developer tools could peek. That's acceptable between friends, and it makes reconnecting much simpler.
 - The app stores names, settings, records and pair keys on the device only. An online opponent receives your chosen name, your random player ID and the pair key for the two of you.
-- A direct connection reveals each player's IP address to the other, and the connection services involved can see it too. Say so briefly on the About screen.
+- A direct connection reveals each player's IP address to the other, and the connection services involved can see it too. The About page says so.
 
-### 5.7 Reusing Ladders & Fangs
+### 5.7 Living next to Ladders & Fangs
 
-| From Ladders & Fangs | Plan |
-|---|---|
-| `network.js` | Copy. New `APP_ID`; add the two-player lock and sender checks |
-| `rng.js`, `audio.js`, `screens.js`, `icons.js` | Copy and trim |
-| `settings.js`, `solo-save.js`, `sw.js` | Copy with new names |
-| `main.js` | Take the ideas (rejoin, pause, handover, rematch, emotes), rewrite the code as shell modules |
-| Rules, board, dice, cards, AI, tutorial | Don't copy |
+Both games share the address `ivascaflavius.github.io`, and therefore browser storage. Everything here uses its own prefix: `dozenDuels.` for storage and `dozen-duels-` for caches.
 
-Both games will share the address `ivascaflavius.github.io`, and therefore browser storage. Everything here must use its own prefix: `dozenDuels.` for storage and `dozen-duels-` for caches.
-
-Two lessons to keep:
+Two lessons came from that game:
 - Don't add a "share room code" button. On Android, opening the share sheet broke the connection while it was being made.
 - Pause when the page is hidden, not when it merely loses focus. Shooting Gallery is the exception (see 5.12).
 
@@ -388,36 +387,36 @@ Two lessons to keep:
 - Players differ by shape or pattern as well as color.
 - Respect the reduced-motion setting. The game is fully playable with sound and vibration off.
 - Every game has a quick help card, shown before the game starts (see 5.15).
-- All wording lives in `text.js`, so another language can be added later. Version one is in English.
+- All wording lives in `text.js`, so another language can be added later. For now it's in English.
 
 ### 5.9 Look: the wooden toy box
 
-All 12 games should feel like pieces from the same box: warm wood boards, chunky painted pieces, rounded corners, soft shadows and a felt or tabletop background.
+All 12 games feel like pieces from the same box: warm wood boards, chunky painted pieces, rounded corners, soft shadows and a felt or tabletop background.
 
 - **Shared parts:** one set of colors, wood textures, piece styles, buttons and type used by every game. A game doesn't invent its own.
 - **Player colors:** the same two everywhere, always paired with a different shape or pattern.
-- **Accent color** for each game type, used on tiles, headers and highlights.†
-- **Light and dark themes:** a daylight table and an evening one.† The default follows the phone's setting.†
+- **Accent color** for each game type, used on tiles, headers and highlights.
+- **Light and dark themes:** a daylight table and an evening one. The default follows the phone's setting.
 - **Drawing:** SVG and CSS for board games, canvas for Darts and Shooting Gallery. Wood grain is drawn in code or as small repeating images, not large photos.
-- **Motion:** pieces slide, drop and flip with a little weight. Most animations last under 400 ms and never hold up the next move.† With reduced motion on, they become simple fades.
+- **Motion:** pieces slide, drop and flip with a little weight. Most animations last under 400 ms and never hold up the next move. With reduced motion on, they become simple fades.
 - Every button and choice has a small icon beside its words, never instead of them. They're drawn in `icons.js` in the color of the text.
 - Darts looks like a painted board, and Shooting Gallery like a wooden fairground stall.
 
 ### 5.10 Sound and music
 
-- **Generated in the browser,** as in Ladders & Fangs. No audio files to download.
-- **Shared effects:** tap, place, slide, capture, invalid move, your turn, win, lose, draw. Wooden knocks and clacks, to match the look.
+- **Generated in the browser.** No audio files to download.
+- **Shared effects:** tap, place, capture, your turn, win, lose, draw. Wooden knocks and clacks, to match the look.
 - **Signature effects,** a few per game where they help: a dart's thud, a splash and a hit in Sea Battle, dice, a can being knocked over.
-- **Music:** one calm track for the menu and one per game type.† It gets slightly livelier in a double-points final game.† Each is a loop of chords on a marimba, with a few written phrases to choose from, so it never repeats exactly. Where the browser allows it, it plays alongside the player's own music.
-- **Controls:** separate volume for effects and music, plus one mute button that's always reachable from the pause menu. Defaults: effects 80%, music 40%.†
+- **Music:** one calm track for the menu and one per game type. It gets slightly livelier in a double-points final game. Each is a loop of chords on a marimba, with a few written phrases to choose from, so it never repeats exactly. Where the browser allows it, it plays alongside the player's own music.
+- **Controls:** separate volume for effects and music, plus one mute button that's always reachable from the pause menu. Defaults: effects 80%, music 40%.
 - Audio starts after the first tap, because browsers require it, and stops whenever the app is hidden.
 - Nothing is communicated by sound alone.
 
 ### 5.11 Performance
 
-Pick one mid-range Android phone for the stage 1 phone test and use it for every check below.
+Targets for a mid-range phone:
 
-| What | Target† |
+| What | Target |
 |---|---|
 | Darts and Shooting Gallery | 60 frames a second |
 | Response to a tap | Visible within 100 ms |
@@ -451,36 +450,35 @@ A web page can't block Back completely, and Chrome can ignore history entries ad
 - Shooting Gallery is the exception to pausing: a round's eight seconds keep running if a player leaves or presses Back. The match then pauses once the round is over, if they asked for that.
 
 **iPhone limits**
-- Web apps can't reliably vibrate, so vibration is only ever an extra.
+- Web apps can't reliably vibrate, so vibration is only ever an extra. Darts uses it.
 - The installed app may keep its data separately from Safari, so records may not carry over. Say so when suggesting installation.
 
 ### 5.13 Installing and updating
 
 - Installable, with its own icon, name, splash color, and no browser bars, locked to portrait where supported.
-- On Android, offer an Install button when the browser allows it. On iPhone, show short "Add to Home Screen" steps instead. Offer it on the menu after a finished match, not on the first visit.† "Not now" hides it there, and Settings keeps it.
+- On Android, offer an Install button when the browser allows it. On iPhone, show short "Add to Home Screen" steps instead. Offer it on the menu after a finished match, not on the first visit. "Not now" hides it there, and Settings keeps it.
 - The service worker stores every game, so all of them work offline against the computer or on the same phone. Online options show a clear message when there's no connection.
 - **An update never interrupts a match.** It downloads in the background as a whole new copy, and an Update button on the main menu switches to it. Files of two versions never mix.
-- Look for an update before hosting or joining, since both players need the same version. If there is one, the page reloads into it and carries on by itself. After four seconds without an answer it goes ahead anyway.†
+- Look for an update before hosting or joining, since both players need the same version. If there is one, the page reloads into it and carries on by itself. After four seconds without an answer it goes ahead anyway.
 - Publishing stamps every build, so there's nothing to remember. Local copies skip the offline copy, unless `?sw` is added to the address.
 - Installation and saved files are limited to `/dozen-duels/`, so they never affect Ladders & Fangs.
 
 ### 5.14 Publishing and diagnosing problems
 
-- **Publish from the first day of stage 1.** Installing, offline play and keeping the screen awake need a secure address, so phone testing happens on the real GitHub Pages site.
+- Installing, offline play and keeping the screen awake need a secure address, so test them on the real GitHub Pages site.
 - A GitHub Actions workflow runs the tests on every push to `main` and publishes only if they pass.
 - **Connection details,** reached from Settings and from any failed connection, shows the app version, connection state, whether the link is direct or relayed, the time taken to connect, and the reason for the last failure.
 - A **Copy details** button makes it easy to report a problem. It leaves out names, IP addresses, player IDs, pair keys and room codes.
 - Nothing is sent anywhere automatically.
-- Use these details in stage 1 to log each phone and network combination tried. That log decides the TURN question.
 
 ### 5.15 Quick help
 
 Anyone should be able to start a game they've never played after a few seconds of help.
 
 - **One card per game:** a short looping animation and at most three short lines: the goal, what you do on your turn, and how it ends.
-- **The animation** lasts 5 to 8 seconds† and shows a finger making real moves on a small copy of the game's own board. It plays a scripted list of moves through the game's normal rules and view, so there are no videos to download and it can't drift out of date. With reduced motion on, it becomes two or three still pictures.
-- **Before a game:** the card appears the first time you play that game on this phone.† A setting changes this to Always or Never.
-- **Online:** each player sees the card only if their own setting calls for it. The game and its timer start when both have tapped Ready, or after 20 seconds.† The other player sees "Reading the rules…".
+- **The animation** lasts 5 to 8 seconds and shows a finger making real moves on a small copy of the game's own board. It plays a scripted list of moves through the game's normal rules and view, so there are no videos to download and it can't drift out of date. With reduced motion on, it becomes two or three still pictures.
+- **Before a game:** the card appears the first time you play that game on this phone. A setting changes this to Always or Never.
+- **Online:** each player sees the card only if their own setting calls for it. The game and its timer start when both have tapped Ready, or after 20 seconds. The other player sees "Reading the rules…".
 - **Same phone:** one card for both players. **Computer:** it waits until you're ready.
 - **From the main menu:** "How to play" lists all 12 games, and tapping one opens its card with a button to try it against the computer.
 - **From the pause menu:** the card for the current game.
@@ -489,7 +487,7 @@ Anyone should be able to start a game they've never played after a few seconds o
 
 ## 6. Screens
 
-1. **Menu:** Host, Join, Same phone, Computer, Continue match, recent friends, Daily, Records, How to play, Settings
+1. **Menu:** Host, Join, Same phone, Computer, Continue match, recent friends, Daily, Records, How to play, Settings, About
 2. **Set up:** format, difficulty or names, game options
 3. **Connect:** show the room code and QR code, enter a code, or wait for a recent friend
 4. **Ban:** all 12 games as tiles, with Confirm and Skip
@@ -498,62 +496,22 @@ Anyone should be able to start a game they've never played after a few seconds o
 7. **Game result:** points won, the running score, who chooses next
 8. **Rock Paper Scissors,** when 3.6 calls for it
 9. **Match result:** final score, game-by-game summary, rematch
-10. **Records**
+10. **Daily challenge** and **Records**
 11. **Quick help:** before a game, from the menu and from the pause menu (see 5.15)
+12. **About:** the author, privacy, credits, license, version and a link to the code
 
 A single game skips 4, 5 and 9. Full Dozen and Playlist skip 4, and Playlist also skips 5.
 
 ## 7. Replay features
 
-**Version one**
-- **Friend record:** lifetime match score against each online opponent, plus best and worst games. Kept on each phone and matched by player ID. Computer results are kept separately; same-phone results aren't recorded.† A single game counts as one match, and so does a whole series. A game someone walked out of counts for the match only. The latest 5,000 results are kept.†
-- **Daily challenge:** the same three games and setups for everyone, against the Normal computer, with a result to share as text. The first finished attempt counts.† It's made from the date alone, so it needs no server: three games of different types, in the player's own calendar day. The same moves also meet the same dice and the same replies. An unfinished one can be continued until midnight, and it can be replayed for fun.
-- **Backup:** Safari can delete a website's saved data after about a week without a visit if it isn't installed, and clearing browser data always does. Records offers a backup to copy or save as a file, and a way to restore it. Restoring merges rather than overwrites.† Friends come back too, if the phone hasn't met anyone new since. The backup contains the player ID and pair keys, so the screen says to keep it private.
-- **Reactions** and quick rematch.
+- **Friend record:** lifetime match score against each online opponent, plus best and worst games. Kept on each phone and matched by player ID. Computer results are kept separately; same-phone results aren't recorded. A single game counts as one match, and so does a whole series. A game someone walked out of counts for the match only. The latest 5,000 results are kept.
+- **Daily challenge:** the same three games and setups for everyone, against the Normal computer, with a result to share as text. The first finished attempt counts. It's made from the date alone, so it needs no server: three games of different types, in the player's own calendar day. The same moves also meet the same dice and the same replies. An unfinished one can be continued until midnight, and it can be replayed for fun.
+- **Backup:** Safari can delete a website's saved data after about a week without a visit if it isn't installed, and clearing browser data always does. Records offers a backup to copy or save as a file, and a way to restore it. Restoring merges rather than overwrites. Friends come back too, if the phone hasn't met anyone new since. The backup contains the player ID and pair keys, so the screen says to keep it private.
+- **Quick rematch** after every match.
 
-**Later, if the core is fun:** twist cards, one wager per match, computer characters with a boss run through all 12, unlockable themes, and more games. Shuffleboard and Penalty Shootout are first in line, followed by Bowling.
+**Ideas for later:** a fixed set of reactions to send during online play, twist cards, one wager per match, computer characters with a boss run through all 12, unlockable themes, and more games. Shuffleboard and Penalty Shootout are first in line, followed by Bowling.
 
-## 8. Build order
-
-| Stage | What | Done when |
-|---|---|---|
-| **1. Prove it** | Shell, all three modes, single-game format, Rock Paper Scissors, Tic-Tac-Toe, Sea Battle, QR code, message checks, connection details, automatic tests and publishing, back button, screen kept awake, pull-to-refresh off | Two real phones on **different mobile networks** finish both games, including after one switches apps and after one reloads. Pressing Back never loses a match |
-| **2. The match** | Four in a Row, Dots and Boxes, Pig, Memory Match, Quick 5, scoring, choosing, Surprise me, playing again without a code, basic sounds, first version of the toy box look | A Quick 5 plays from start to finish in all three modes. Bans stay off, since only six games exist |
-| **3. Depth** | Reversi, Checkers, Nine Men's Morris, Dominoes, bans, Ten, Playlist, quick help (5.15) | Ten games work, and Hard clearly beats Easy in simulated matches of each |
-| **4. Touch** | Darts, Shooting Gallery, Full Dozen | Both feel fair and meet the 5.11 targets on one iPhone and one Android phone, and a Full Dozen can be completed |
-| **5. Finish** | Records with backup, undo, daily challenge, installing, offline play and updates, music, final art | Installs and plays offline. An update arriving mid-match doesn't interrupt it. Someone new can start a match without help |
-| **6. Wrap up** | Tidy the spec and docs, license, About page, new README with cover art | Someone who finds the repository can see what it is, play it and know what they may do with the code. Nothing in the docs is out of date |
-
-**Stage 1 so far:** everything in its row is built. Automated tests cover the rules, reconnecting and message checks, and a real connection worked between two browser windows on one computer. The phone tests in the last column still have to be done.
-
-**Stage 2 so far:** everything in its row is built. Automated tests play 300 whole random Quick 5 matches, and full ones were played in a browser against the computer and online between two windows. On one phone, three games in a row were played in the browser, not a whole match. The sounds have not been judged by ear.
-
-**Stage 3 so far:** everything in its row is built, including quick help, which moved here from stage 5 because these are the games people are least likely to know. In simulated matches Hard beat Easy 20 out of 20 times in Reversi, Checkers and Nine Men's Morris, and 394 out of 600 (66%) in Dominoes, where the draw matters a lot. Whole matches were played in a browser: a Quick 5 with bans and a Ten against the computer, a playlist on one phone, and a playlist online between two windows. The author judged it good, and connected two real phones.
-
-**Stage 4 so far:** everything in its row is built. Both games were played in a browser against the computer and on one phone, and Shooting Gallery online between two windows. Automated tests play 20 whole Full Dozens, and the final of one was played in the browser. On average the computer scores 123, 152 and 258 at Darts, and 98, 250 and 397 at Shooting Gallery, from Easy to Hard. A frame takes about 1 to 3 ms to draw on a computer. How both games feel, their frame rate and their sounds still have to be checked on real phones, and the values marked † tuned there.
-
-**Stage 5 so far:** everything in its row is built. In a separate Chrome, the game opened and all 12 games loaded with the server switched off. An update arriving during a match waited for the menu, and hosting picked one up by itself. Chrome reported nothing that would stop it being installed. Installing on real phones, the iPhone steps, how the music sounds and a first match by someone new are still to be checked.
-
-**Changed after trying it:** Shooting Gallery began as one 30-second run each, with both shooting at once online. Nobody could see what the other did, and on one phone the second player sat and waited, so it became short rounds where you watch each other. Buttons and choices also got icons. After a single game, the running count of games won sat right under "It's a draw" and read like the result. The game's own score now comes first and the count is labeled "Games won".
-
-**What we learned about connecting (December 2026):**
-- Browsers hide a phone's local address behind a temporary name. On the network tested, a name more than about two minutes old could no longer be found, and going through the router's public address failed too. So each connection now runs in a hidden frame of its own, which gets a fresh name.
-- Trystero repeats a failed attempt only every minute or two, so the app reopens the room itself: every 16 seconds for the guest, every minute for the host.
-- Two of Trystero's four default matchmaking servers were down. The app lists three that work in `network.js`; check them now and then.
-- Two real phones connect, including by scanning the QR code. A first try between a MacBook and a Galaxy S25 Ultra failed on the stage 1 version, before the changes above.
-
-**Darts control:** three ways to throw were tried on a real phone in a throwaway page, since deleted. "Hold and flick" won.
-
-Stop after stage 2 and play it with a few people. If they don't ask for a rematch, fix that before adding games.
-
-### Wrap up (stage 6)
-
-- **Spec and docs:** describe the game as it is. Remove the build order, the "so far" notes, past decisions, failed attempts, settled questions and the † marks. Keep only the reasons someone would need before changing something, such as why connections run in a hidden frame.
-- **License:** add a `LICENSE` file. MIT is suggested, as it's short and lets others reuse the code.† Check that everything borrowed, including Trystero and the parts taken from Ladders & Fangs, allows it, and credit it where needed.
-- **About page:** opened from the main menu. It names the author, says that the idea was expanded and the game built using AI, and shows the version, the license and a link to the repository.
-- **README:** cover art at the top in the toy box style, a link to play on GitHub Pages, the 12 games, the ways to play, a few screenshots, and then how to run and test it. The cover art also becomes the preview picture shown when the link is shared.
-
-### Tests
+## 8. Tests
 
 For every game:
 - its rules, including each way to win, lose and draw
@@ -567,17 +525,13 @@ For the shell:
 - events that arrive late, twice or out of order
 - a third person can't join, with a room code or in a pair room
 - malformed, oversized and unexpected messages are ignored
+- records, undo and the daily challenge
 - backup and restore, including restoring over existing records
 - the service worker's file list is complete
 - Back does the right thing on every screen, with and without a dialog open
-- opening and closing every game leaves no timers or listeners behind
 
-## 9. Risks and open questions
+## 9. Open questions
 
-| Question | Why it matters | Current thinking |
-|---|---|---|
-| **Which TURN relay?** | Some mobile networks block direct connections, and Ladders & Fangs has no fallback | Less urgent now that two real phones connect, but not tested on mobile data. Measure with the connection details log. A relay needs credentials, and any placed in a public static site can be copied. Prefer a provider with short-lived credentials (which needs a tiny helper service) or a strict usage cap |
-| **Which Trystero version and strategy?** | Ladders & Fangs loads version 0.20.0 with the torrent strategy from a CDN, so online play depends on both | Start with the same, then compare other strategies on real phones |
-| **Is the name free?** | A web search found no game called Dozen Duels, but stores and trademarks weren't checked | Check before publicizing it |
-| **Are the lengths right?** | A Quick 5 that drags loses its appeal | Time real games in stage 2, then adjust boards and limits |
-| **Is Vanishing Tic-Tac-Toe fair to both starters?** | Simulated over 300 rounds each: no advantage between two Normal computers, but between two Hard ones the starter won 87% | Each player starts one round, so it evens out, but between strong players the third round is largely settled by the Rock Paper Scissors throw. Watch for this in playtests |
+- **A relay for blocked connections.** Some mobile networks block direct connections between phones, and there's no fallback. A relay (TURN) needs credentials, and any placed in a public static site can be copied. Prefer a provider with short-lived credentials, which needs a tiny helper service, or a strict usage cap.
+- **The Trystero version.** Online play loads version 0.20.0 with the torrent strategy from a CDN, so it depends on both. Try newer versions and other strategies on real phones before switching.
+- **Vanishing Tic-Tac-Toe between strong players.** In 300 simulated rounds, two Normal computers were even, but between two Hard ones the starter won 87%. Each player starts one round, so it evens out, but the third is then largely settled by the Rock Paper Scissors throw.

@@ -3,7 +3,6 @@
 // Everything on screen is drawn from the state below by render().
 
 import { T } from './text.js';
-import { APP_VERSION } from './version.js';
 import { h, piece } from './shell/dom.js';
 import { gameIcon, sign, labeled } from './shell/icons.js';
 import { playSound, playMusic } from './shell/audio.js';
@@ -35,7 +34,7 @@ const RETURN_SECONDS = 45;
 const RESULT_DELAY_MS = 1600;
 const REJOIN_WITHIN_MS = 5 * 60 * 1000; // reopened this soon: go straight back in
 
-let screen = 'menu'; // menu | daily | records | setup | join | waiting | connecting | meeting | game
+let screen = 'menu'; // menu | daily | records | about | setup | join | waiting | connecting | meeting | game
 let setupMode = 'computer'; // computer | local | host
 let dialogs = []; // opened by the player, on top of anything the match shows
 let joinCode = '';
@@ -456,7 +455,7 @@ const SCREENS = {
         button('computer', T.menu.computer, () => { setupMode = 'computer'; go('setup'); }),
         h('div', { class: 'row' }, button('calendar', T.menu.daily, () => go('daily'), dailyResult(dayOf()) ? 'done' : ''), button('trophy', T.menu.records, () => go('records'))),
         getSettings().finished && !getSettings().installLater && Updates.canInstall() && button('install', T.menu.install, () => openDialog('install')),
-        h('div', { class: 'row' }, button('help', T.menu.help, () => openDialog('help'), 'quiet'), button('settings', T.menu.settings, () => openDialog('settings'), 'quiet'))));
+        h('div', { class: 'row small' }, button('help', T.menu.help, () => openDialog('help'), 'quiet'), button('settings', T.menu.settings, () => openDialog('settings'), 'quiet'), button('info', T.menu.about, () => go('about'), 'quiet'))));
   },
 
   setup() {
@@ -726,7 +725,6 @@ const DIALOGS = {
         getFriends().map(({ id, name }) => h('div', { class: 'friend' }, h('span', {}, name), h('button', { class: 'btn', type: 'button', 'aria-label': T.settings.removeLabel(name), onclick: () => { forgetFriend(id); render(); } }, labeled('trash', T.settings.remove))))),
       !session && Updates.canInstall() && button('install', T.menu.install, () => openDialog('install')),
       button('signal', T.online.details, () => openDialog('details')),
-      h('p', { class: 'note' }, T.settings.about), h('p', { class: 'note' }, T.settings.version(APP_VERSION)),
       button('close', T.close, closeDialog, 'primary')];
   },
 

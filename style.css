@@ -81,6 +81,11 @@ button { cursor: pointer; touch-action: manipulation; }
 
 .menu { justify-content: safe center; gap: 28px; }
 .menu .row .btn { flex: 1 1 auto; gap: 7px; padding: 10px 5px; font-size: 1rem; white-space: nowrap; }
+.menu .row.small { gap: 4px; }
+.menu .row.small .btn { flex: 1; flex-direction: column; gap: 3px; font-size: .9rem; }
+a.btn { color: inherit; text-decoration: none; }
+.about { gap: 10px; }
+.about .stack { padding-top: 10px; }
 .logo { text-align: center; }
 .logo-pieces { display: flex; justify-content: center; gap: 8px; margin-bottom: 8px; }
 .logo-pieces .piece { width: 64px; height: 64px; }
@@ -161,6 +166,7 @@ input[type='text'] {
   background-color: var(--wood);
   background-image: linear-gradient(rgb(255 255 255 / .1), transparent 30%), var(--grain);
 }
+.sea { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='44' fill='none' stroke='%23fff' stroke-opacity='.13' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='M6 12q7-6 14 0t14 0M42 34q7-6 14 0t14 0'/%3E%3C/svg%3E"); }
 
 /* Tic-Tac-Toe */
 .ttt-area { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
@@ -458,6 +464,11 @@ textarea { width: 100%; padding: 10px 14px; border: 2px solid var(--line); borde
 .busy #app { pointer-events: none; opacity: .5; }
 
 /* Small phones */
+@media (max-height: 760px) {
+  .sea-area { gap: 0; }
+  .sea { --side: min(100%, 47dvh); }
+  .sea.small { width: 16dvh; }
+}
 @media (max-height: 660px) {
   .status { margin: 2px 0; font-size: 1.1rem; }
   .timer { margin-top: 7px; }
@@ -497,7 +508,7 @@ textarea { width: 100%; padding: 10px 14px; border: 2px solid var(--line); borde
 .sheet.sheet-cover { background: none; box-shadow: none; }
 .sheet > * { flex: none; }
 .sheet > .piece { width: 60px; height: 60px; align-self: center; }
-.sheet .big { font-size: 1.15rem; }
+.sheet .big, .about .big { font-size: 1.15rem; }
 .headline { font-size: 1.35rem; font-weight: 900; overflow-wrap: anywhere; }
 dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; margin: 0; text-align: left; font-size: .95rem; }
 dt { color: var(--ink-soft); }

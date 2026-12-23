@@ -37,7 +37,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
-      - run: mkdir _site && cp -r index.html style.css manifest.webmanifest sw.js js icons _site/
+      - run: mkdir _site && cp -r index.html style.css manifest.webmanifest sw.js LICENSE js icons _site/ && mkdir _site/art && cp art/cover.png _site/art/
       # Every publish is a new build, so phones notice the update.
       - run: sed -i "s/const BUILD = 'dev'/const BUILD = '${GITHUB_SHA}'/" _site/sw.js && grep -q "$GITHUB_SHA" _site/sw.js
       - uses: actions/configure-pages@v6
