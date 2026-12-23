@@ -31,7 +31,7 @@ The individual games are familiar and free elsewhere. What makes this worth play
 
 | Mode | How it works |
 |---|---|
-| **Online** | One player hosts and reads out a five-character room code. The other types it in. |
+| **Online** | One player hosts and reads out a five-character room code. The other types it in or scans a QR code. Friends who have played before can reconnect without a code (see 5.4). |
 | **Same phone** | Players take turns on one screen. Games with secrets show a "pass the phone" cover between turns. |
 | **Computer** | Easy, Normal or Hard. Works offline. |
 
@@ -53,23 +53,26 @@ The individual games are familiar and free elsewhere. What makes this worth play
 - The **final game is worth double**: 6 for a win, 2 each for a draw.
 - Most points wins the match.
 - If someone's lead is bigger than the points still available, the match ends there.†
-- If points are level at the end, **Rock Paper Scissors** decides it, first to 2.†
+- If points are level at the end, **Rock Paper Scissors** decides it, first to 2 (see 3.6).†
 
 A single game awards no points, only a win, loss or draw.
 
 ### 3.2 Choosing games
 
-1. In Quick 5 and Ten, both players secretly ban one game. Bans are revealed together. If both ban the same game, only that game is removed.†
+1. In Quick 5 and Ten, each player secretly bans one game or taps **Skip** to ban nothing. Choices are revealed together. If both ban the same game, only that game is removed.† Running out of time counts as Skip.†
 2. A coin toss decides who chooses the first game.†
 3. After that, **the loser of the last game chooses**. After a draw, the player behind on points chooses. If points are level too, it's whoever didn't choose last.†
 4. No game is played twice in a series, except in a Playlist.
-5. A **Quick 5 contains at most one Strategy game**. Once one is played, the others are locked for that match.
+5. **Surprise me** picks at random from what's allowed.
+6. A **Quick 5 contains at most one Strategy game**. Once one is played, the others are locked for that match.
 
-The computer bans and chooses at random from what's allowed.†
+The computer bans and chooses at random from what's allowed. It never skips its ban.†
 
 ### 3.3 Who goes first
 
-A coin toss decides the first game, then it alternates from game to game.† A rematch of a single game swaps the starter.
+- A coin toss decides who starts the first game, then it alternates from game to game.†
+- **The final game of a series is the exception:** a single Rock Paper Scissors throw decides who starts (see 3.6). It's worth double, and in a series with an odd number of games the player who started the first would otherwise start the last as well.
+- A rematch of a single game swaps the starter.
 
 ### 3.4 Time limits
 
@@ -81,8 +84,21 @@ A coin toss decides the first game, then it alternates from game to game.† A r
 ### 3.5 Leaving and pausing
 
 - If a connection drops, the other player sees a 45-second countdown. After that they can keep waiting or claim the match.†
-- Pausing online pauses both players, and the other side sees why.
+- Pausing online pauses both players, and the other side sees why. Shooting Gallery can't be paused.
 - Quitting deliberately counts as losing the match.†
+- **Undo** is available against the computer only. It takes back your last move and the computer's reply, but never a die roll, a flipped card, a drawn tile, a shot or a throw, since those reveal something or test skill.†
+
+### 3.6 Rock Paper Scissors
+
+Both players choose secretly and the choices are revealed together. Matching choices are replayed. If time runs out, a choice is made at random.†
+
+| Used for | Format | On the same phone |
+|---|---|---|
+| Who starts the third round of Tic-Tac-Toe | One throw | Coin toss instead |
+| Who starts the final game of a series | One throw | Coin toss instead |
+| A match that ends level on points | First to 2 | Played in full, passing the phone with choices covered |
+
+It isn't used to settle drawn games, which score 1 point each. Darts and Pig have their own ways to break a tie.
 
 ## 4. The games
 
@@ -106,7 +122,7 @@ Lengths are estimates until playtested. "Starter" means the player going first u
 Computer levels follow one pattern: **Easy** makes obvious mistakes, **Normal** is a fair opponent for a casual player, and **Hard** plays well but never uses information a human wouldn't have.
 
 ### 4.1 Tic-Tac-Toe
-- 3×3 grid. Three in a row wins a round. Best of three rounds, alternating who starts.†
+- 3×3 grid. Three in a row wins a round. Best of three rounds: one player starts the first and the other starts the second. If a third is needed, **Rock Paper Scissors** decides who starts it (see 3.6).
 - **Vanishing mode:** each player has at most three marks. Placing a fourth removes your oldest first, then the line is checked. You can't place into the square being vacated. The mark about to vanish is shown faded.
 - **Classic mode:** normal rules. If rounds won are equal after three, the game is a draw.
 - A series always uses Vanishing, because Classic is usually a draw between experienced players. A single game lets you choose.†
@@ -224,7 +240,12 @@ js/
     session.js       runs the current game; the same for all three modes
     network.js       Trystero room and messages
     sync.js          event log and reconnecting
+    throw.js         Rock Paper Scissors, for the shell and for games (pure)
     computer.js      asks a game for its AI move, adds a natural pause
+    text.js          all wording
+    diagnostics.js   connection details
+    navigation.js    screens and the back button
+    phone.js         keeping the screen awake, install prompt, vibration
     timer.js  save.js  settings.js  records.js
     screens.js  dialogs.js  audio.js  icons.js  rng.js
   games/
@@ -234,7 +255,7 @@ js/
 tests/
 ```
 
-The shell never contains rules for a particular game, and a game never touches the network, storage or other games.
+The shell never contains rules for a particular game, and a game never touches the network, storage or other games. The one shared piece of rules is `throw.js`, which Tic-Tac-Toe uses inside its own state.
 
 ### 5.3 What every game provides
 
@@ -259,7 +280,7 @@ export default {
   chooseAiMove(view, seat, level, random),
 
   // Screen
-  mount(root, { onMove, settings }),   // -> { update(view), destroy() }
+  mount(root, { onMove, playSound, settings }),   // -> { update(view), destroy() }
 };
 ```
 
@@ -277,7 +298,7 @@ Rules that matter:
 | Message | Purpose |
 |---|---|
 | `HELLO` | Name, player ID, app version |
-| `WELCOME` / `ROOM_FULL` | Host accepts the first guest, turns away anyone else |
+| `WELCOME` / `ROOM_FULL` | Host accepts the first guest, with a pair key if they're new, and turns away anyone else |
 | `EVENT` | A game move or match action (ban, choose, next game) |
 | `SYNC` / `MISSING` | Compare progress after a reconnect, then send what's missing |
 | `SNAPSHOT` | The full match, if one side has lost it |
@@ -288,6 +309,21 @@ Every `EVENT` carries `matchId`, `gameNumber`, `seat`, `n` (that seat's own coun
 - accepts events only from the locked-in opponent, and only for the opponent's seat
 - ignores duplicates
 - holds an event until everything it depends on has arrived
+
+**Joining with a QR code.** The host's screen shows the room code and a QR code for a link that contains it. Scanning opens the game with the code filled in, and one tap joins. The QR code is drawn on the phone, never by an outside service. On iPhone the link opens in Safari even if the game is installed, so typing the code in the installed app stays an equal option.
+
+**Playing again without a code.** The first time two people connect, the host creates a long random **pair key** and sends it to the guest. Both phones keep it with that friend's record.
+- The menu then shows "Play with Ana". Both players tap it and meet in a private room worked out from the pair key.
+- Both need the app open at the same time. The waiting screen says so, and offers a normal room code instead.
+- If both arrive together, the player whose ID sorts first is the host.†
+- Player IDs alone aren't used for this, because a shared friend would know both.
+- Removing a friend deletes the pair key.
+
+**Incoming messages are untrusted.**
+- Check the type, size and shape of every message, and ignore anything malformed.
+- Limit names to 16 characters† and only ever show them as plain text.
+- Check a received snapshot before using it.
+- A bad message never crashes or ends the match.
 
 ### 5.5 Reconnecting
 
@@ -302,7 +338,7 @@ Phones drop connections whenever the player switches apps, so this is a core fea
 ### 5.6 Fairness and privacy
 
 - With no referee server, both phones hold the full state, and secrets are only hidden on screen. Someone with developer tools could peek. That's acceptable between friends, and it makes reconnecting much simpler.
-- The app stores names, settings and records on the device only. An online opponent receives your chosen name and random player ID.
+- The app stores names, settings, records and pair keys on the device only. An online opponent receives your chosen name, your random player ID and the pair key for the two of you.
 - A direct connection reveals each player's IP address to the other, and the connection services involved can see it too. Say so briefly on the About screen.
 
 ### 5.7 Reusing Ladders & Fangs
@@ -319,7 +355,7 @@ Both games will share the address `ivascaflavius.github.io`, and therefore brows
 
 Two lessons to keep:
 - Don't add a "share room code" button. On Android, opening the share sheet broke the connection while it was being made.
-- Pause when the page is hidden, not when it merely loses focus.
+- Pause when the page is hidden, not when it merely loses focus. Shooting Gallery is the exception (see 5.12).
 
 ### 5.8 Layout and accessibility
 
@@ -327,28 +363,112 @@ Two lessons to keep:
 - The board stays the same size for the whole game.
 - Controls are at least 44 px where the board allows it. On denser boards, show a preview before the move counts.
 - Players differ by shape or pattern as well as color.
-- Respect the reduced-motion setting. Sound and vibration are optional.
+- Respect the reduced-motion setting. The game is fully playable with sound and vibration off.
 - Every game has a one-screen "How to play" with a picture, shown the first time.
+- All wording lives in `text.js`, so another language can be added later. Version one is in English.
+
+### 5.9 Look: the wooden toy box
+
+All 12 games should feel like pieces from the same box: warm wood boards, chunky painted pieces, rounded corners, soft shadows and a felt or tabletop background.
+
+- **Shared parts:** one set of colors, wood textures, piece styles, buttons and type used by every game. A game doesn't invent its own.
+- **Player colors:** the same two everywhere, always paired with a different shape or pattern.
+- **Accent color** for each game type, used on tiles, headers and highlights.†
+- **Light and dark themes:** a daylight table and an evening one.† The default follows the phone's setting.†
+- **Drawing:** SVG and CSS for board games, canvas for Darts and Shooting Gallery. Wood grain is drawn in code or as small repeating images, not large photos.
+- **Motion:** pieces slide, drop and flip with a little weight. Most animations last under 400 ms and never hold up the next move.† With reduced motion on, they become simple fades.
+- Darts looks like a painted board, and Shooting Gallery like a wooden fairground stall.
+
+### 5.10 Sound and music
+
+- **Generated in the browser,** as in Ladders & Fangs. No audio files to download.
+- **Shared effects:** tap, place, slide, capture, invalid move, your turn, win, lose, draw. Wooden knocks and clacks, to match the look.
+- **Signature effects,** a few per game where they help: a dart's thud, a splash and a hit in Sea Battle, dice, a can being knocked over.
+- **Music:** one calm track for the menu and one per game type.† It gets slightly livelier in a double-points final game.†
+- **Controls:** separate volume for effects and music, plus one mute button that's always reachable from the pause menu. Defaults: effects 80%, music 40%.†
+- Audio starts after the first tap, because browsers require it, and stops whenever the app is hidden.
+- Nothing is communicated by sound alone.
+
+### 5.11 Performance
+
+Pick one mid-range Android phone in stage 1 and use it for every check below.
+
+| What | Target† |
+|---|---|
+| Darts and Shooting Gallery | 60 frames a second |
+| Response to a tap | Visible within 100 ms |
+| Computer's thinking time | Up to 300 ms, without freezing the screen |
+| First load, excluding Trystero | Under 300 KB compressed |
+| Opening a game | Under half a second |
+
+- `games/index.js` holds only names and details. A game's code loads when it's chosen, and the online code loads only for online play.
+- Leaving a game must release its timers, listeners and canvas, so a Full Dozen doesn't slow down as it goes.
+- Stop drawing while the app is hidden or the screen isn't changing.
+- Animate with movement and opacity rather than changes that force the page to be laid out again.
+- Limit canvas resolution on very sharp screens.
+
+### 5.12 Behaving well on phones
+
+**Back button and back swipe.** One handler in `navigation.js`, applied in this order:
+
+1. A dialog or menu is open: close it.
+2. In a match: open the pause menu. Leaving from there needs a confirmation.
+3. On the pause menu: resume.
+4. On any other screen: go back one step. Leaving the room-code screen cancels the room.
+5. On the main menu: leave the app as normal.
+
+A web page can't block Back completely, and Chrome can ignore history entries added before the player has tapped anything. So this is a courtesy, and **the saved match is the real protection**: reopening the app offers to continue or rejoin.
+
+**Other protections**
+- Turn off pull-to-refresh, double-tap zoom, text selection and the long-press menu during games.
+- Keep important swipes away from the screen edges, where phones use them to go back. This matters most for Darts.
+- Keep the screen awake during a match where the browser supports it, and ask again when the player returns. Release it on menus.
+- Respect notches and rounded corners.
+- Shooting Gallery is the exception to pausing: its 30 seconds keep running if a player leaves or presses Back.
+
+**iPhone limits**
+- Web apps can't reliably vibrate, so vibration is only ever an extra.
+- The installed app may keep its data separately from Safari, so records may not carry over. Say so when suggesting installation.
+
+### 5.13 Installing and updating
+
+- Installable, with its own icon, name, splash color and full-screen display, locked to portrait where supported.
+- On Android, offer an Install button when the browser allows it. On iPhone, show short "Add to Home Screen" steps instead. Offer it after a finished match, not on the first visit.†
+- The service worker stores every game, so all of them work offline against the computer or on the same phone. Online options show a clear message when there's no connection.
+- **An update never interrupts a match.** It downloads in the background and is applied from the main menu.
+- Look for an update before hosting or joining, since both players need the same version.
+- Installation and saved files are limited to `/dozen-duels/`, so they never affect Ladders & Fangs.
+
+### 5.14 Publishing and diagnosing problems
+
+- **Publish from the first day of stage 1.** Installing, offline play and keeping the screen awake need a secure address, so phone testing happens on the real GitHub Pages site.
+- A GitHub Actions workflow runs the tests on every push to `main` and publishes only if they pass.
+- **Connection details,** reached from Settings and from any failed connection, shows the app version, connection state, whether the link is direct or relayed, the time taken to connect, and the reason for the last failure.
+- A **Copy details** button makes it easy to report a problem. It leaves out names, IP addresses, player IDs, pair keys and room codes.
+- Nothing is sent anywhere automatically.
+- Use these details in stage 1 to log each phone and network combination tried. That log decides the TURN question.
 
 ## 6. Screens
 
-1. **Menu:** Play online, Same phone, Computer, Continue match, Records, Settings
+1. **Menu:** Play online, Same phone, Computer, Continue match, recent friends, Records, Settings
 2. **Set up:** format, difficulty or names, game options
-3. **Connect:** show the code, or enter it
-4. **Ban**
-5. **Choose the next game:** available, played, banned and locked games
+3. **Connect:** show the room code and QR code, enter a code, or wait for a recent friend
+4. **Ban:** all 12 games as tiles, with Confirm and Skip
+5. **Choose the next game:** available, played, banned and locked games, plus Surprise me
 6. **Game:** both players and the match score on top, board in the middle, actions within thumb reach below
 7. **Game result:** points won, the running score, who chooses next
-8. **Match result:** final score, game-by-game summary, rematch
-9. **Records**
+8. **Rock Paper Scissors,** when 3.6 calls for it
+9. **Match result:** final score, game-by-game summary, rematch
+10. **Records**
 
-A single game skips 4, 5 and 8.
+A single game skips 4, 5 and 9. Full Dozen and Playlist skip 4, and Playlist also skips 5.
 
 ## 7. Replay features
 
 **Version one**
-- **Friend record:** lifetime match score against each online opponent, plus best and worst games. Kept on each phone and matched by player ID, so clearing browser data resets it. Computer results are kept separately; same-phone results aren't recorded.†
+- **Friend record:** lifetime match score against each online opponent, plus best and worst games. Kept on each phone and matched by player ID. Computer results are kept separately; same-phone results aren't recorded.†
 - **Daily challenge:** the same three games and setups for everyone, against the Normal computer, with a result to share as text. The first finished attempt counts.†
+- **Backup:** Safari can delete a website's saved data after about a week without a visit if it isn't installed, and clearing browser data always does. Records offers a backup to copy or save as a file, and a way to restore it. Restoring merges rather than overwrites.† The backup contains the player ID and pair keys, so the screen says to keep it private.
 - **Reactions** and quick rematch.
 
 **Later, if the core is fun:** twist cards, one wager per match, computer characters with a boss run through all 12, unlockable themes, and more games. Shuffleboard and Penalty Shootout are first in line, followed by Bowling.
@@ -357,11 +477,13 @@ A single game skips 4, 5 and 8.
 
 | Stage | What | Done when |
 |---|---|---|
-| **1. Prove it** | Shell, all three modes, single-game format, Tic-Tac-Toe, Sea Battle | Two real phones on **different mobile networks** finish both games, including after one switches apps and after one reloads |
-| **2. The match** | Four in a Row, Dots and Boxes, Pig, Memory Match, Quick 5, scoring, choosing | A Quick 5 plays from start to finish in all three modes. Bans stay off, since only six games exist |
+| **1. Prove it** | Shell, all three modes, single-game format, Rock Paper Scissors, Tic-Tac-Toe, Sea Battle, QR code, message checks, connection details, automatic tests and publishing, back button, screen kept awake, pull-to-refresh off | Two real phones on **different mobile networks** finish both games, including after one switches apps and after one reloads. Pressing Back never loses a match |
+| **2. The match** | Four in a Row, Dots and Boxes, Pig, Memory Match, Quick 5, scoring, choosing, Surprise me, playing again without a code, basic sounds, first version of the toy box look | A Quick 5 plays from start to finish in all three modes. Bans stay off, since only six games exist |
 | **3. Depth** | Reversi, Checkers, Nine Men's Morris, Dominoes, bans, Ten, Playlist | Ten games work, and Hard clearly beats Easy in simulated matches of each |
-| **4. Touch** | Darts, Shooting Gallery, Full Dozen | Both feel fair on one iPhone and one Android phone, and a Full Dozen can be completed |
-| **5. Finish** | Records, daily challenge, How to play, offline, sound, polish | Installs and plays offline. Someone new can start a match without help |
+| **4. Touch** | Darts, Shooting Gallery, Full Dozen | Both feel fair and meet the 5.11 targets on one iPhone and one Android phone, and a Full Dozen can be completed |
+| **5. Finish** | Records with backup, undo, daily challenge, How to play, installing, offline play and updates, music, final art | Installs and plays offline. An update arriving mid-match doesn't interrupt it. Someone new can start a match without help |
+
+**Early experiment, during stage 1 or 2:** a rough, throwaway Darts throw on a real phone. Whether the aim and flick feel good is the biggest unknown among the games. If it doesn't work after a few tries, change the control or swap the game before stage 4.
 
 Stop after stage 2 and play it with a few people. If they don't ask for a rematch, fix that before adding games.
 
@@ -374,17 +496,22 @@ For every game:
 - `viewFor` never contains the other side's secrets
 
 For the shell:
-- scoring, bans, choosing, the Strategy limit, early finish, tiebreaker
+- scoring, bans and skipped bans, choosing, the Strategy limit, early finish
+- who starts each game, Rock Paper Scissors, level matches
 - events that arrive late, twice or out of order
-- a third person can't join
+- a third person can't join, with a room code or in a pair room
+- malformed, oversized and unexpected messages are ignored
+- backup and restore, including restoring over existing records
 - the service worker's file list is complete
+- Back does the right thing on every screen, with and without a dialog open
+- opening and closing every game leaves no timers or listeners behind
 
 ## 9. Risks and open questions
 
 | Question | Why it matters | Current thinking |
 |---|---|---|
-| **Which TURN relay?** | Some mobile networks block direct connections, and Ladders & Fangs has no fallback | Measure in stage 1. A relay needs credentials, and any placed in a public static site can be copied. Prefer a provider with short-lived credentials (which needs a tiny helper service) or a strict usage cap |
+| **Which TURN relay?** | Some mobile networks block direct connections, and Ladders & Fangs has no fallback | Measure in stage 1 with the connection details log. A relay needs credentials, and any placed in a public static site can be copied. Prefer a provider with short-lived credentials (which needs a tiny helper service) or a strict usage cap |
 | **Which Trystero version and strategy?** | Ladders & Fangs loads version 0.20.0 with the torrent strategy from a CDN, so online play depends on both | Start with the same, then compare other strategies on real phones |
 | **Is the name free?** | A web search found no game called Dozen Duels, but stores and trademarks weren't checked | Check before publicizing it |
 | **Are the lengths right?** | A Quick 5 that drags loses its appeal | Time real games in stage 2, then adjust boards and limits |
-| **Is Vanishing Tic-Tac-Toe fair to both starters?** | Going first may be a big advantage | Simulate it. Three rounds with alternating starters should soften it |
+| **Is Vanishing Tic-Tac-Toe fair to both starters?** | Going first may be a big advantage | Simulate it. Each player starts one round, and a third is decided by Rock Paper Scissors, which should soften it |
