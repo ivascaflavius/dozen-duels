@@ -213,6 +213,7 @@ Eight games come in two styles. Each second style changes one thing about the ga
 - Ships lie across or down, and may touch. Placement has a 60-second limit online and a Shuffle button. Unplaced ships are placed at random.
 - One shot per turn, and **a hit gives you another shot**. Sinking a ship is announced. Sink all four to win. There are no draws.
 - **Salvo:** you mark one square for each ship you have left, and about a second after the last mark they're all fired together. Tapping a marked square before then takes it back, and pausing holds fire. Hits don't earn extra shots, and losing a ship costs you one. The very first salvo is only two shots: with four, whoever starts won 64% of simulated games, and with two it's 52%. A turn has 45 seconds; out of time, what's marked is fired and the rest go at random.
+- **Salvo's shots** are shown as a row of pegs above the board: empty, marked, then red for a hit or white for a miss. A large count follows ("3 hits!", "Ship sunk!"). The row stays until the player marks again, and the other player's last salvo is shown the same way by "Your sea".
 - **Same phone:** the screen is covered before each player's placement and at each change of turn. After a salvo there are three seconds to see the result first.
 - **Computer:** Easy shoots mostly at random, Normal follows up hits, Hard also targets where the remaining ships could fit.
 

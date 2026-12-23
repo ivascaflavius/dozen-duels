@@ -527,6 +527,7 @@ export const en = {
     aimed: 'Firing! Tap a mark to take it back.',
     salvo: (hits, sunk) => `${sunk.length ? sunk.map((n) => `You sank a ship of ${n}!`).join(' ') : hits ? (hits === 1 ? '1 hit!' : `${hits} hits!`) : 'All missed.'}`,
     theirSalvo: (hits, sunk) => `${sunk.length ? sunk.map((n) => `Your ship of ${n} was sunk!`).join(' ') : hits ? `You were hit${hits === 1 ? '' : ` ${hits} times`}!` : 'They all missed.'}`,
+    shipsSunk: (n) => (n === 1 ? 'Ship sunk!' : `${n} ships sunk!`),
     left: 'Still afloat',
     noneLeft: 'None',
     ship: (n) => `Ship of ${n}`,

@@ -74,7 +74,7 @@ function fireAll(s, seat, cells) {
   const shots = { ...s.shots, [seat]: [...s.shots[seat], ...cells] };
   const down = (list) => target.filter((ship) => isSunk(ship, list));
   const sunk = down(shots[seat]).filter((ship) => !down(s.shots[seat]).includes(ship)).map((ship) => ship.length);
-  const next = { ...s, shots, last: { seat, cells: [...cells], hits: cells.filter((cell) => target.some((ship) => ship.includes(cell))).length, sunk } };
+  const next = { ...s, shots, previous: s.last, last: { seat, cells: [...cells], hits: cells.filter((cell) => target.some((ship) => ship.includes(cell))).length, sunk } };
   return down(shots[seat]).length === target.length ? { ...next, phase: 'done', turn: null, winner: seat } : { ...next, turn: other(seat) };
 }
 
@@ -123,7 +123,7 @@ export function viewFor(s, seat) {
   const them = other(seat);
   return {
     seat,
-    ...(s.mode && { mode: s.mode, size: s.phase === 'shoot' ? salvoSize(s, seat) : 0 }),
+    ...(s.mode && { mode: s.mode, previous: s.previous || null, size: s.phase === 'shoot' ? salvoSize(s, seat) : 0 }),
     phase: s.phase,
     turn: s.turn,
     last: s.last,

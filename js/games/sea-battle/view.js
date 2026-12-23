@@ -174,6 +174,20 @@ function sea(className, onFire) {
   };
 }
 
+// One salvo as a row of pegs, one for each shot: empty, marked, hit or miss.
+function pegRow(className) {
+  const row = h('span', { class: `pegs ${className}`, role: 'img' });
+  return {
+    row,
+    draw(states, label, fresh = false) {
+      // Change only what's new, so a peg lands once.
+      if (row.children.length !== states.length) row.replaceChildren(...states.map((_, i) => h('i', { style: `--nth:${i}` })));
+      states.forEach((state, i) => { const name = `${state}${fresh ? ' fresh' : ''}`; if (row.children[i].className !== name) row.children[i].className = name; });
+      row.setAttribute('aria-label', label);
+    },
+  };
+}
+
 function shooting(area, onMove) {
   // In Salvo, taps mark squares. The last mark fires them all, after a moment.
   let latest = null;
@@ -199,10 +213,16 @@ function shooting(area, onMove) {
   const mine = sea('mine small');
   const hint = h('p', { class: 'hint', 'aria-live': 'polite' });
   const afloat = h('div', { class: 'afloat' });
+  const myPegs = pegRow('');
+  const theirPegs = pegRow('small');
+  const tally = h('div', { class: 'tally', 'aria-live': 'polite' });
+  const board = framed(theirs.grid);
+  board.append(tally);
+  let seen; // the last salvo shown, so a match picked up again doesn't replay it
   area.append(
-    hint, framed(theirs.grid),
+    hint, myPegs.row, board,
     h('div', { class: 'sea-lower' },
-      h('div', {}, h('p', { class: 'label' }, text.mine), framed(mine.grid, true)),
+      h('div', {}, h('p', { class: 'label' }, text.mine, theirPegs.row), framed(mine.grid, true)),
       h('div', {}, h('p', { class: 'label' }, text.left), afloat)),
   );
 
@@ -212,9 +232,30 @@ function shooting(area, onMove) {
     if (view.phase === 'done' && (last?.sunk?.length ?? last?.sunk)) return last.seat === view.seat ? text.allSunk : text.allLost;
     const isSalvo = view.mode === 'salvo';
     if (!last) return view.turn !== view.seat ? '' : isSalvo ? text.mark(size()) : text.aim;
-    if (isSalvo) return last.seat === view.seat ? text.salvo(last.hits, last.sunk) : text.theirSalvo(last.hits, last.sunk) + (view.turn === view.seat ? ` ${text.mark(size())}` : '');
+    if (isSalvo) return view.turn === view.seat ? text.mark(size()) : '';
     if (last.seat === view.seat) return last.sunk ? text.sunk(last.sunk) : last.hit ? text.hit : text.miss;
     return last.sunk ? text.theySank(last.sunk) : last.hit ? text.theyHit : text.theyMissed;
+  }
+
+  // Each side's last salvo stays up by the sea it was fired at.
+  function drawSalvos(view) {
+    const { last, previous, seat, turn } = view;
+    const salvoBy = (mineToo) => [last, previous].find((salvo) => salvo && (salvo.seat === seat) === mineToo);
+    const landed = (salvo, { shots }) => salvo.cells.map((cell) => (shots.find((s) => s.cell === cell).hit ? 'hit' : 'miss'));
+    const [ours, reply] = [salvoBy(true), salvoBy(false)];
+    if (marked.length || !ours) {
+      const shots = turn === seat ? size() : 0;
+      myPegs.draw(Array.from({ length: shots }, (_, i) => (i < marked.length ? 'marked' : 'empty')), text.mark(shots - marked.length));
+    } else myPegs.draw(landed(ours, view.theirs), text.salvo(ours.hits, ours.sunk), last === ours);
+    theirPegs.draw(reply ? landed(reply, view.mine) : [], reply ? text.theirSalvo(reply.hits, reply.sunk) : '', last === reply);
+
+    const key = last ? `${last.seat} ${last.cells}` : '';
+    if (seen !== undefined && key !== seen && last === ours) {
+      const { hits, sunk, cells } = ours;
+      tally.replaceChildren(h('span', { class: hits ? '' : 'missed', style: `--shots:${cells.length}` },
+        h('b', {}, text.salvo(hits, [])), sunk.length > 0 && h('small', {}, text.shipsSunk(sunk.length))));
+    } else if (key !== seen && last?.seat !== seat) tally.replaceChildren();
+    seen = key;
   }
 
   function draw() {
@@ -222,7 +263,8 @@ function shooting(area, onMove) {
     const { last, seat } = view;
     const cells = last ? last.cells || [last.cell] : [];
     if (view.turn !== seat) marked = [];
-    if (view.mode === 'salvo') arm();
+    area.classList.toggle('salvo', view.mode === 'salvo');
+    if (view.mode === 'salvo') { arm(); drawSalvos(view); }
     theirs.draw(view.theirs, { playable: info.canAct, last: last?.seat === seat ? cells : [], marked });
     mine.draw(view.mine, { last: last && last.seat !== seat ? cells : [] });
     theirs.grid.classList.toggle('firing', timer !== null);

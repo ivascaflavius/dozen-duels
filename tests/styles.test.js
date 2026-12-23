@@ -66,6 +66,15 @@ const salvo = (s, seat, cells) => Sea.reduce(s, { type: 'salvo', seat, cells });
 const placed = () => ['host', 'guest'].reduce((s, seat) => Sea.reduce(s, { type: 'place', seat, ships: LAYOUT }), Sea.createState({ starter: 'guest', options: { mode: 'salvo' } }));
 const ready = () => salvo(placed(), 'guest', [62, 63]); // the first salvo is only two
 
+test('Salvo: each side still sees its last salvo after the reply', () => {
+  const s = salvo(salvo(ready(), 'host', [0, 1, 2, 3]), 'guest', [59, 60, 61]);
+  for (const seat of ['host', 'guest']) {
+    const { last, previous } = Sea.viewFor(s, seat);
+    assert.deepEqual([last.seat, previous.seat, previous.cells], ['guest', 'host', [0, 1, 2, 3]]);
+  }
+  assert.equal(s.previous.previous, undefined, 'only one back');
+});
+
 test('Salvo: one shot for each ship left, all at once', () => {
   const first = placed();
   assert.equal(salvo(first, 'guest', [60, 61, 62, 63]), first, 'the first is only two');

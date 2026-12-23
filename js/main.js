@@ -640,7 +640,7 @@ function drawFrame() {
   const active = revealing ? [] : match.log.activeSeats();
   const score = match.score();
   const plate = (seat) => h('div', { class: `plate ${seat}${active.includes(seat) ? ' active' : ''}` },
-    piece(seat), h('span', { class: `plate-name${nameOf(seat).length > 8 ? ' long' : ''}` }, nameOf(seat)), h('b', { 'aria-label': `${score[seat]} ${T.game.wins}` }, String(score[seat])));
+    piece(seat), h('span', { class: `plate-name${nameOf(seat).length > 7 ? ' long' : ''}` }, nameOf(seat)), h('b', { 'aria-label': `${score[seat]} ${T.game.wins}` }, String(score[seat])));
   // The button itself stays put, so a tap on it is never lost to a redraw.
   frame.pause.disabled = !!match.finished();
   frame.head.firstChild.replaceWith(plate('host'));
