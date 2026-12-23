@@ -2,7 +2,7 @@
 // Startup, the menu screens, and the glue between a Session and what's shown.
 // Everything on screen is drawn from the state below by render().
 
-import { T } from './text.js';
+import { T, TEXTS, LANGUAGES, language, languageToOffer } from './text.js';
 import { h, piece, pinned } from './shell/dom.js';
 import { gameIcon, sign, labeled, emblem, styleSign } from './shell/icons.js';
 import { playSound, playMusic } from './shell/audio.js';
@@ -131,8 +131,15 @@ function chosenMatch() {
 const formatNow = () => (Object.hasOwn(FORMATS, getSettings().format) ? getSettings().format : 'quick5');
 const playlistNow = () => [...new Set(Array.isArray(getSettings().playlist) ? getSettings().playlist : [])].filter(isListed);
 const optionsFor = (gameId, mode = styleNow(gameId)) => (stylesOf(gameId) ? { mode } : {});
-// Online, your own side is always "You", as it is against the computer.
-const shownNames = () => (online ? { ...session.match.names, [session.link.seat]: T.you } : session.match.names);
+// Online, your own side is always "You", as it is against the computer. Those
+// words come from here, not from the match, which may be from another language.
+function shownNames() {
+  const { names, mode } = session.match;
+  if (mode === 'computer') return { host: T.you, guest: T.computer };
+  if (!online) return names;
+  const rival = session.link.seat === 'host' ? 'guest' : 'host';
+  return { [session.link.seat]: T.you, [rival]: names[rival] === TEXTS.en.setup.nameDefault ? T.setup.nameDefault : names[rival] };
+}
 const nameOf = (seat) => shownNames()[seat];
 
 function go(next) {
@@ -146,7 +153,7 @@ function openDialog(kind, data = {}) {
 }
 
 function closeDialog() {
-  dialogs.pop();
+  if (dialogs.pop()?.kind === 'language') changeSettings({ language }); // no answer is a no
   render();
 }
 
@@ -160,7 +167,7 @@ async function startMatch(mode, { format, game, options, playlist }) {
   await loadGame(game);
   const names = mode === 'computer'
     ? { host: T.you, guest: T.computer }
-    : { host: cleanName(getSettings().name), guest: cleanName(getSettings().rivalName, T.setup.rivalDefault) };
+    : { host: cleanName(getSettings().name, T.setup.nameDefault), guest: cleanName(getSettings().rivalName, T.setup.rivalDefault) };
   if (names.host === names.guest) names.guest = T.setup.rivalDefault;
   play(Match.create({ mode, format, gameId: game, playlist, level: mode === 'computer' ? level : null, options, names }));
 }
@@ -470,6 +477,13 @@ function pause() {
   if (session && !session.match.finished()) session.setPaused(true);
 }
 
+// Everything on screen was made in the old language, so start afresh.
+function setLanguage(code) {
+  changeSettings({ language: code });
+  if (code !== language) location.reload();
+  else closeDialog();
+}
+
 // Another single game with the same person.
 function playAnother(gameId, mode = null) {
   if (stylesOf(gameId) && !mode) { openDialog('style', { gameId }); return; }
@@ -515,7 +529,7 @@ const SCREENS = {
       single && h('p', { class: 'note' }, T.games[s.game].how),
       single ? styleField(s.game) : format === 'playlist' && playlistStyles(),
       setupMode === 'computer' && choices(T.setup.level, T.setup.levels, s.level, (level) => change({ level })),
-      setupMode !== 'computer' && nameField(T.setup.yourName, 'name', 'Player'),
+      setupMode !== 'computer' && nameField(T.setup.yourName, 'name', T.setup.nameDefault),
       setupMode === 'local' && nameField(T.setup.rivalName, 'rivalName', T.setup.rivalDefault),
       h('div', { class: 'stack end' },
         start,
@@ -530,7 +544,7 @@ const SCREENS = {
       h('label', { class: 'field' }, h('span', { class: 'field-label' }, T.online.enterCode),
         h('input', { class: 'code-input', type: 'text', value: joinCode, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', enterkeyhint: 'go',
           oninput: (e) => { joinCode = cleanCode(e.target.value); e.target.value = joinCode; submit.disabled = joinCode.length !== CODE_LENGTH; } })),
-      nameField(T.setup.yourName, 'name', 'Player'),
+      nameField(T.setup.yourName, 'name', T.setup.nameDefault),
       h('div', { class: 'stack end' }, submit, button('back', T.back, () => go('menu'), 'quiet')));
   },
 
@@ -626,7 +640,7 @@ function drawFrame() {
   const active = revealing ? [] : match.log.activeSeats();
   const score = match.score();
   const plate = (seat) => h('div', { class: `plate ${seat}${active.includes(seat) ? ' active' : ''}` },
-    piece(seat), h('span', { class: 'plate-name' }, nameOf(seat)), h('b', { 'aria-label': `${score[seat]} ${T.game.wins}` }, String(score[seat])));
+    piece(seat), h('span', { class: `plate-name${nameOf(seat).length > 8 ? ' long' : ''}` }, nameOf(seat)), h('b', { 'aria-label': `${score[seat]} ${T.game.wins}` }, String(score[seat])));
   // The button itself stays put, so a tap on it is never lost to a redraw.
   frame.pause.disabled = !!match.finished();
   frame.head.firstChild.replaceWith(plate('host'));
@@ -786,13 +800,20 @@ const DIALOGS = {
   failed: ({ reason }) => [h('h2', {}, T.online.failedTitle), h('p', {}, T.online.failures[reason] || T.online[reason]),
     button('signal', T.online.details, () => openDialog('details')), closeButton()],
 
+  // Asked once, in the language on offer, when the phone is set to it.
+  language({ code }) {
+    const { settings } = TEXTS[code];
+    return [h('h2', { lang: code }, settings.offer), h('div', { class: 'stack', lang: code }, button('check', settings.offerYes, () => setLanguage(code), 'primary'), button('close', settings.offerNo, () => setLanguage(language), 'quiet'))];
+  },
+
   settings() {
     const s = getSettings();
-    return [h('h2', {}, T.settings.title), nameField(T.setup.yourName, 'name', 'Player'),
+    return [h('h2', {}, T.settings.title), nameField(T.setup.yourName, 'name', T.setup.nameDefault),
       h('label', { class: 'field' }, fieldLabel(s.muted ? 'mute' : 'sound', T.settings.volume),
         h('input', { type: 'range', min: 0, max: 100, step: 5, value: s.muted ? 0 : s.volume, onchange: (e) => { changeSettings({ volume: Number(e.target.value), muted: e.target.value === '0' }); playSound('place'); render(); } })),
       h('label', { class: 'field' }, fieldLabel('music', T.settings.music),
         h('input', { type: 'range', min: 0, max: 100, step: 5, value: s.muted ? 0 : s.music, onchange: (e) => { const music = Number(e.target.value); changeSettings({ music, ...(music && s.muted ? { muted: false } : {}) }); render(); } })),
+      !session && choices(T.settings.language, LANGUAGES, language, (code) => { if (code !== language) setLanguage(code); }, () => 'language'),
       choices(T.settings.theme, T.settings.themes, s.theme, (theme) => { changeSettings({ theme }); applyTheme(); render(); }),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.timer, onchange: (e) => {
         changeSettings({ timer: e.target.checked });
@@ -825,7 +846,7 @@ const currentDialog = () => dialogs.at(-1)?.kind || matchDialog();
 // Dialogs that can be longer than a phone, with how many buttons stay in view.
 const PINNED = { settings: 1, about: 1, details: 1, help: 1, pick: 1, rules: 1, card: 2, result: 3, backup: 1, restore: 1, install: 2 };
 // Dialogs that a tap outside also closes. Not a paused game, a result or a question.
-const LOOSE = ['settings', 'about', 'details', 'help', 'card', 'pick', 'style', 'backup', 'restore', 'install', 'tabs', 'failed'];
+const LOOSE = ['language', 'settings', 'about', 'details', 'help', 'card', 'pick', 'style', 'backup', 'restore', 'install', 'tabs', 'failed'];
 const scroller = (root) => root.querySelector('.scroll') || root.querySelector('.sheet') || root.firstElementChild;
 
 let shownDialog = null;
@@ -921,6 +942,7 @@ function carryOn() {
 }
 
 function boot() {
+  document.documentElement.lang = language;
   applyTheme();
   preventAccidents();
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
@@ -933,7 +955,9 @@ function boot() {
   render();
   if (carryOn()) return;
   const saved = loadSlot('online');
-  if (saved && !saved.over && Date.now() - saved.savedAt < REJOIN_WITHIN_MS) rejoin();
+  if (saved && !saved.over && Date.now() - saved.savedAt < REJOIN_WITHIN_MS) { rejoin(); return; }
+  const code = languageToOffer();
+  if (code) openDialog('language', { code });
 }
 
 boot();

@@ -95,6 +95,7 @@ const SIGNS = {
   smile: `<circle cx="12" cy="12" r="9.500"/><circle ${F} cx="8.700" cy="9.800" r="1.500"/><circle ${F} cx="15.300" cy="9.800" r="1.500"/><path d="M7.500 14q4.500 4.500 9 0"/>`,
   undo: '<path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H8M8.500 4L3.500 9l5 5"/>',
   calendar: `<rect x="3.500" y="5" width="17" height="15.500" rx="2.500"/><path d="M3.500 10h17M8 2.800V6M16 2.800V6"/><circle ${F} cx="12" cy="15.200" r="2"/>`,
+  language: '<circle cx="12" cy="12" r="9.500"/><path d="M2.500 12h19M12 2.500c-6 6-6 13 0 19M12 2.500c6 6 6 13 0 19"/>',
   music: `<path d="M9 18V5.500l10-2V16"/><circle ${F} cx="6.500" cy="18" r="3"/><circle ${F} cx="16.500" cy="16" r="3"/>`,
   share: '<path d="M12 14.500V3M8 6.500L12 2.500l4 4M7 10.500H4.500v10h15v-10H17"/>',
   install: '<path d="M12 3v11M7.500 10l4.500 4.500 4.500-4.500M4 16.500v4h16v-4"/>',

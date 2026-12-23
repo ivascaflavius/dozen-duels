@@ -267,7 +267,8 @@ art/                 the cover and the README's screenshots
 js/
   main.js            startup, menus, dialogs
   extras.js          daily challenge and records screens, backup, install and About dialogs
-  text.js            all wording
+  text.js            picks the language
+  text/              all wording: en.js and ro.js
   version.js         bump when messages, events or states change shape
   shell/
     match.js         a run of games: who starts, the tally, what comes next
@@ -331,7 +332,7 @@ export default {
 };
 ```
 
-Its type and how to load it are listed in `games/index.js`, and its name and wording are in `text.js`.
+Its type and how to load it are listed in `games/index.js`, and its name and wording are in each file of `text/`.
 
 Rules that matter:
 - **Luck happens once.** Dice, shuffles and throws are decided by the acting player's phone in `prepare`, then travel inside the event. Both phones run the same `reduce` and reach the same state.
@@ -415,7 +416,12 @@ Two lessons came from that game:
 - Players differ by shape or pattern as well as color.
 - Respect the reduced-motion setting. The game is fully playable with sound and vibration off.
 - Every game has a quick help card, shown before the game starts (see 5.15).
-- All wording lives in `text.js`, so another language can be added later. For now it's in English.
+- It speaks **English** and **Romanian**. All wording lives in `js/text/`, one file per language with the same shape, and `text.js` picks one as the game opens. A test fails if a phrase is missing or left in English.
+- English is the default. A phone set to Romanian is asked once whether to switch. Settings has the choice at any time outside a match, and changing it reopens the game.
+- Each phone in an online match uses its own language, since only moves and names are sent.
+- Phrases with a player's name must also work for "You". Romanian avoids putting a name in the genitive, which can't be formed for every name.
+- Link previews and the installed app's name stay in English.
+- To add a language, copy `en.js`, translate it, then list it in `text.js` and `sw.js`.
 
 ### 5.9 Look: the wooden toy box
 

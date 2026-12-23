@@ -16,7 +16,7 @@ export const dayOf = (date = new Date()) => `${date.getFullYear()}-${String(date
 const toDate = (day) => { const [y, m, d] = day.split('-').map(Number); return new Date(y, m - 1, d); };
 export const isDay = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && dayOf(toDate(v)) === v;
 export const dayBefore = (day) => { const d = toDate(day); d.setDate(d.getDate() - 1); return dayOf(d); };
-export const readableDay = (day) => toDate(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+export const readableDay = (day, locale) => toDate(day).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
 
 // Every bit of luck in a daily match comes from here, named by what it's for.
 export const dailyRandom = (day, what) => seededRandom(`dozen-duels:${day}:${what}`);

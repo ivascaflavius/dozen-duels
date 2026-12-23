@@ -26,7 +26,7 @@ export function write(key, value) {
 }
 
 // ---- settings
-const DEFAULTS = { name: '', rivalName: '', theme: 'auto', timer: false, level: 'normal', format: 'quick5', game: 'tic-tac-toe', styles: {}, volume: 80, music: 40, muted: false, reactions: true, help: 'first', helped: [], playlist: [], finished: false, installLater: false };
+const DEFAULTS = { name: '', rivalName: '', theme: 'auto', language: null, timer: false, level: 'normal', format: 'quick5', game: 'tic-tac-toe', styles: {}, volume: 80, music: 40, muted: false, reactions: true, help: 'first', helped: [], playlist: [], finished: false, installLater: false };
 let settings = { ...DEFAULTS, ...read('settings.v1') };
 
 export const getSettings = () => settings;

@@ -124,6 +124,8 @@ const FILES = [
   'js/shell/touch.js',
   'js/shell/updates.js',
   'js/text.js',
+  'js/text/en.js',
+  'js/text/ro.js',
   'js/version.js',
 ];
 

@@ -180,6 +180,7 @@ input[type='text'] {
 .plate { display: flex; align-items: center; gap: 6px; min-width: 0; height: 48px; padding: 0 8px 0 5px; border: 3px solid transparent; border-radius: 14px; background: var(--paper); opacity: .72; }
 .plate.guest { flex-direction: row-reverse; padding: 0 5px 0 8px; }
 .plate-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .9rem; }
+.plate-name.long { font-size: .72rem; letter-spacing: -.02em; }
 .plate.guest .plate-name { text-align: right; }
 .plate b { font-size: 1.25rem; font-weight: 900; }
 .plate.active { opacity: 1; box-shadow: 0 3px 0 var(--line); }
@@ -647,6 +648,7 @@ textarea { width: 100%; padding: 10px 14px; border: 2px solid var(--line); borde
   .plate { gap: 4px; }
   .plate .piece { width: 20px; height: 20px; }
   .plate-name { font-size: .78rem; }
+  .plate-name.long { font-size: .66rem; }
   .choice { font-size: .92rem; }
   .style-row { grid-template-columns: 28px minmax(0, 1fr) auto; column-gap: 7px; }
   .style-row .game-icon { width: 28px; height: 28px; padding: 2px; }

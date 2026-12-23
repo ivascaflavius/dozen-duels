@@ -18,7 +18,7 @@ const MARKS = { host: '🟩', guest: '🟥', draw: '⬜' };
 export function shareText(day, result, address) {
   const lines = result.games.map(({ gameId, winner }, i) => `${MARKS[winner].repeat(i === result.games.length - 1 ? 2 : 1)} ${T.games[gameId].name}`).join('\n');
   const [you, them] = result.points;
-  return T.daily.text({ day: readableDay(day), won: result.winner === 'host', you, them, lines, address });
+  return T.daily.text({ day: readableDay(day, T.locale), won: result.winner === 'host', you, them, lines, address });
 }
 
 async function share(day, result, el) {
@@ -54,7 +54,7 @@ export function createExtras({ button, closeButton, go, render, openDialog, clos
       const saved = savedDaily(today);
       const { streak } = dailyStats(today);
       return h('div', { class: 'page' },
-        h('h2', {}, T.daily.title), h('p', { class: 'note' }, readableDay(today)),
+        h('h2', {}, T.daily.title), h('p', { class: 'note' }, readableDay(today, T.locale)),
         result
           ? [h('div', { class: 'daily-result' }, emblem(result.winner === 'draw' ? 'draw' : result.winner === 'host' ? 'win' : 'lose'), h('p', { class: 'big' }, result.winner === 'host' ? T.daily.won : T.daily.lost), h('p', { class: 'headline' }, `${result.points[0]} – ${result.points[1]}`)),
             gameRows(result.games, (_, winner) => h('b', {}, winner === 'draw' ? T.series.drawn : winner === 'host' ? T.you : T.computer))]

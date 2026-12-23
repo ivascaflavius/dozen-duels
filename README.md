@@ -80,7 +80,7 @@ npm test
 - `js/games/`: one folder per game, with its rules, computer player, screen and guide
 - `js/shell/`: everything the games share, such as matches, scoring, online play and sound
 - `js/main.js` and `js/extras.js`: menus and dialogs
-- `js/text.js`: all wording
+- `js/text/`: all wording, in English and Romanian
 - `art/`: the cover and the screenshots above
 
 Two things to remember:
