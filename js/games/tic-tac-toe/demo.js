@@ -8,4 +8,15 @@ export default {
     { event: mark('guest', 1) },
     { tap: '.cell:nth-child(7)', event: mark('host', 6) },
   ],
+  // The same for Classic, where nothing vanishes.
+  classic: {
+    start: (rules) => ({ ...rules.createState({ starter: 'host', options: { mode: 'classic' }, random: () => 0 }), marks: { host: [0, 2], guest: [1, 4] }, placed: 4 }),
+    steps: [
+      { tap: '.cell:nth-child(8)', event: mark('host', 7) },
+      { event: mark('guest', 3) },
+      { tap: '.cell:nth-child(6)', event: mark('host', 5) },
+      { event: mark('guest', 6) },
+      { tap: '.cell:nth-child(9)', event: mark('host', 8) },
+    ],
+  },
 };

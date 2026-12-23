@@ -1,11 +1,11 @@
 import { h, piece } from '../../shell/dom.js';
 import { T } from '../../text.js';
-import { hands, threw } from '../../shell/hands.js';
+import { createThrowPanel } from '../../shell/hands.js';
+import { RECAP_MS } from './rules.js';
 
 const text = T.ticTacToe;
-const RECAP_MS = 1700;
 
-export function mount(root, { onMove }) {
+export function mount(root, { onMove, playSound, redraw = () => {} }) {
   let view = null;
   let info = null;
   let shownRound = null; // the last finished round already shown
@@ -15,8 +15,8 @@ export function mount(root, { onMove }) {
   const cells = Array.from({ length: 9 }, (_, cell) => h('button', { class: 'cell', type: 'button', onclick: () => { if (!recap) onMove({ type: 'mark', cell }); } }));
   const board = h('div', { class: 'ttt board' }, cells);
   const hint = h('p', { class: 'hint', 'aria-live': 'polite' });
-  const throwPanel = h('div', { class: 'throw' });
-  root.append(h('div', { class: 'ttt-area' }, head, board, throwPanel, hint));
+  const panel = createThrowPanel({ onPick: (choice) => onMove({ type: 'throw', choice }), playSound, onDone: () => { draw(); redraw(); } });
+  root.append(h('div', { class: 'ttt-area' }, head, board, panel.el, hint));
 
   function drawBoard({ marks, line = null, fading = null, playable = false }) {
     cells.forEach((el, cell) => {
@@ -34,37 +34,30 @@ export function mount(root, { onMove }) {
 
   const wins = () => h('span', { class: 'pips' }, `${view.wins.host} – ${view.wins.guest}`);
 
-  function throwMessage() {
-    return `${threw(view.throw.last, info.names)} ${T.throw.won(info.names[view.throw.winner])}`;
-  }
+  const round = (n) => `${T.setup.modes[view.mode]} · ${text.round(n)}`;
+  const showThrow = (on) => { board.classList.toggle('hidden', on); hint.classList.toggle('hidden', on); panel.el.classList.toggle('hidden', !on); };
 
   function draw() {
     const { lastRound } = view;
+    if (view.throw) {
+      const { picks, last, winner, attempt } = view.throw;
+      panel.update({ title: text.throwTitle, throw: view.throw, last: last && { picks: last, winner }, key: `${attempt}:${winner}`, over: !!winner, seat: view.seat, names: info.names, canAct: info.canAct && view.phase === 'throw' && !!picks });
+      if (panel.busy) { showThrow(true); return; }
+    }
+    showThrow(false);
     if (lastRound && lastRound.round > shownRound) {
       shownRound = lastRound.round;
-      head.replaceChildren(text.round(lastRound.round), wins());
+      head.replaceChildren(round(lastRound.round), wins());
       drawBoard(lastRound);
-      throwPanel.replaceChildren();
       hint.textContent = lastRound.winner ? text.roundWon(info.names[lastRound.winner]) : text.roundDrawn;
       if (view.phase !== 'done') recap = setTimeout(() => { recap = null; draw(); }, RECAP_MS);
       return;
     }
     if (view.phase === 'done') { drawBoard(lastRound); return; }
-    head.replaceChildren(text.round(view.round), wins());
-    const throwing = view.phase === 'throw';
-    board.classList.toggle('hidden', throwing);
-    throwPanel.replaceChildren();
-    if (throwing) {
-      const mine = view.throw.picks[view.seat];
-      throwPanel.append(
-        h('p', { class: 'throw-title' }, text.throwTitle),
-        hands(mine, info.canAct, (choice) => onMove({ type: 'throw', choice })),
-      );
-      hint.textContent = mine ? T.throw.picked : view.throw.attempt > 1 ? T.throw.again : '';
-      return;
-    }
+    head.replaceChildren(round(view.round), wins());
+    if (view.phase === 'throw') { showThrow(true); return; }
     drawBoard({ marks: view.marks, fading: view.fading, playable: info.canAct });
-    if (view.placed === 0 && view.round === 3 && view.throw) hint.textContent = throwMessage();
+    if (view.placed === 0 && view.round === 3 && view.throw) hint.textContent = text.starts(info.names[view.throw.winner]);
     else if (view.placed === 0 && view.tossed) hint.textContent = text.tossed(info.names[view.turn]);
     else hint.textContent = view.fading !== null ? text.fading : '';
   }
@@ -76,6 +69,8 @@ export function mount(root, { onMove }) {
       shownRound ??= view.lastRound ? view.lastRound.round : 0;
       if (!recap) draw();
     },
-    destroy() { clearTimeout(recap); root.replaceChildren(); },
+    // The result of a throw is still being shown.
+    get revealing() { return panel.busy; },
+    destroy() { clearTimeout(recap); panel.destroy(); root.replaceChildren(); },
   };
 }

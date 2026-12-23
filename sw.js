@@ -103,6 +103,7 @@ const FILES = [
   'js/shell/network.js',
   'js/shell/phone.js',
   'js/shell/qr.js',
+  'js/shell/reactions.js',
   'js/shell/records.js',
   'js/shell/rng.js',
   'js/shell/save.js',

@@ -268,3 +268,40 @@ test('online, a game waits while either player reads the rules, but not for long
   assert.ok(sessions.host.canAct() || sessions.guest.canAct());
   Object.values(sessions).forEach((s) => s.close());
 });
+
+test('whoever picks Tic-Tac-Toe picks its style, which also survives the throw for the final', () => {
+  const play = (match, move, seat = match.log.activeSeats()[0]) => match.log.play(seat, match.rules.prepare(match.state, seat, move, Math.random));
+  const choosing = (extra = {}) => {
+    const opening = Match.create({ mode: 'online', format: 'dozen', names: { host: 'A', guest: 'B' } });
+    return Match.start({ ...opening.toSnapshot(), ...extra });
+  };
+  for (const mode of ['classic', 'vanishing']) {
+    const match = choosing();
+    play(match, { type: 'choose', gameId: 'tic-tac-toe', mode });
+    assert.equal(Match.start(match.plan()).state.mode, mode);
+  }
+  const plain = choosing();
+  play(plain, { type: 'choose', gameId: 'pig', mode: 'classic' });
+  assert.deepEqual([plain.state.mode, plain.plan().options], [undefined, {}]);
+  const odd = choosing();
+  play(odd, { type: 'choose', gameId: 'tic-tac-toe', mode: 'nope' });
+  assert.equal(Match.start(odd.plan()).state.mode, 'vanishing');
+
+  const others = GAMES.map((g) => g.id).filter((id) => id !== 'tic-tac-toe');
+  const last = choosing({ history: others.map((gameId, i) => ({ gameId, winner: i % 2 ? 'host' : 'guest', chooser: 'host' })) });
+  play(last, { type: 'choose', gameId: 'tic-tac-toe', mode: 'classic' });
+  const toss = Match.fromSnapshot(parseSnapshot(JSON.parse(JSON.stringify(Match.start(last.plan()).toSnapshot()))));
+  assert.equal(toss.kind, 'starter');
+  play(toss, { type: 'throw', choice: 'rock' }, 'host');
+  play(toss, { type: 'throw', choice: 'paper' }, 'guest');
+  const final = Match.start(toss.plan());
+  assert.deepEqual([final.state.mode, final.starter], ['classic', 'guest']);
+});
+
+test('a Playlist keeps one Tic-Tac-Toe style throughout, and when played again', () => {
+  const match = Match.create({ mode: 'online', format: 'playlist', playlist: ['pig', 'tic-tac-toe', 'pig'], options: { mode: 'classic' }, names: { host: 'A', guest: 'B' } });
+  match.log.outcome = () => ({ winner: 'host' });
+  const second = Match.start(match.plan());
+  assert.deepEqual([second.gameId, second.state.mode], ['tic-tac-toe', 'classic']);
+  assert.deepEqual(second.toSnapshot().options, { mode: 'classic' });
+});

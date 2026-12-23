@@ -87,6 +87,7 @@ const SIGNS = {
   grid: '<path d="M9 3.500v17M15 3.500v17M3.500 9h17M3.500 15h17"/>',
   info: `<circle cx="12" cy="12" r="9.500"/><path d="M12 11v6"/><circle ${F} cx="12" cy="7.300" r="1.500"/>`,
   code: '<path d="M8 6.500L2.500 12 8 17.500M16 6.500l5.500 5.500-5.500 5.500M13.500 4.500l-3 15"/>',
+  smile: `<circle cx="12" cy="12" r="9.500"/><circle ${F} cx="8.700" cy="9.800" r="1.500"/><circle ${F} cx="15.300" cy="9.800" r="1.500"/><path d="M7.500 14q4.500 4.500 9 0"/>`,
   undo: '<path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H8M8.500 4L3.500 9l5 5"/>',
   calendar: `<rect x="3.500" y="5" width="17" height="15.500" rx="2.500"/><path d="M3.500 10h17M8 2.800V6M16 2.800V6"/><circle ${F} cx="12" cy="15.200" r="2"/>`,
   music: `<path d="M9 18V5.500l10-2V16"/><circle ${F} cx="6.500" cy="18" r="3"/><circle ${F} cx="16.500" cy="16" r="3"/>`,

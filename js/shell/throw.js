@@ -5,6 +5,8 @@
 export const PICKS = ['rock', 'paper', 'scissors'];
 const BEATS = { rock: 'scissors', paper: 'rock', scissors: 'paper' };
 
+export const FACE_OFF_MS = 3300; // how long showing the result takes
+
 export const createThrow = () => ({ picks: { host: null, guest: null }, attempt: 1, last: null, winner: null });
 
 export const waitingFor = (t) => (t.winner ? [] : ['host', 'guest'].filter((seat) => !t.picks[seat]));

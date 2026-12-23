@@ -16,7 +16,7 @@ Nothing to download and no account. It runs in the browser, and you can install 
 
 | Type | Games |
 |---|---|
-| **Quick classics** | Tic-Tac-Toe (with a twist: your oldest mark vanishes), Four in a Row, Dots and Boxes |
+| **Quick classics** | Tic-Tac-Toe (classic, or with a twist: your oldest mark vanishes), Four in a Row, Dots and Boxes |
 | **Strategy** | Nine Men's Morris, Reversi, Checkers |
 | **Luck and memory** | Pig, Memory Match |
 | **Hidden information** | Dominoes, Sea Battle |
@@ -26,7 +26,7 @@ Each one has a short animated guide, so you can start a game you've never played
 
 ## Ways to play
 
-- **Online:** one player hosts and the other types a five-character code or scans a QR code. After that, you can meet again without a code. The two phones connect directly, with no game server in between.
+- **Online:** one player hosts and the other types a five-character code or scans a QR code. After that, you can meet again without a code. Send each other quick reactions while you play. The two phones connect directly, with no game server in between.
 - **Same phone:** take turns. Games with secrets cover the screen while you pass the phone.
 - **Computer:** Easy, Normal or Hard. It never peeks.
 

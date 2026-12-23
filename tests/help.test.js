@@ -5,9 +5,9 @@ import { T } from '../js/text.js';
 
 for (const { id } of GAMES) {
   const rules = await loadGame(id);
-  const demo = await loadDemo(id);
+  const script = await loadDemo(id);
 
-  test(`${id}: the quick help plays legal moves, briefly, and has its three lines`, () => {
+  for (const [name, demo] of [[id, script], [`${id}-classic`, script.classic]].filter(([, d]) => d)) test(`${name}: the quick help plays legal moves, briefly, and has its three lines`, () => {
     let state = demo.start(rules);
     let taps = 0;
     for (const step of demo.steps) {
@@ -21,7 +21,7 @@ for (const { id } of GAMES) {
       state = next;
     }
     assert.ok(taps >= 2 && demo.steps.length <= 5, 'five to eight seconds or so');
-    assert.equal(T.help.lines[id].length, 3);
-    assert.ok(T.help.lines[id].every((line) => line.length <= 115), 'short enough to read at a glance');
+    assert.equal(T.help.lines[name].length, 3);
+    assert.ok(T.help.lines[name].every((line) => line.length <= 115), 'short enough to read at a glance');
   });
 }

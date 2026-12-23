@@ -7,6 +7,7 @@ import { Countdown } from './timer.js';
 import { Match } from './match.js';
 import { loadGame } from '../games/index.js';
 import { dailyRandom } from './daily.js';
+import { FACE_OFF_MS } from './throw.js';
 
 const COMPUTER = 'guest';
 const COMPUTER_PAUSE_MS = 700;
@@ -14,7 +15,7 @@ const PASS_DELAY_MS = 1500; // time to see your last move before the cover
 const DECISION_SECONDS = 30;
 // Steps that lead straight on, once there's been time to see how they ended.
 const READING_LIMIT_MS = 20000; // online, so nobody waits for long
-const LEADS_ON_MS = { ban: 2600, choose: 1300, starter: 2200 };
+const LEADS_ON_MS = { ban: 2600, choose: 1300, starter: FACE_OFF_MS + 500 };
 
 export class Session {
   // callbacks: { onChange(), onTick(time | null), save(match), needsHelp(gameId)? }

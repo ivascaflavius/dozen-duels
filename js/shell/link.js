@@ -12,10 +12,11 @@ import { Match } from './match.js';
 import { loadGame, isGame } from '../games/index.js';
 
 const HELLO_EVERY_MS = 3000;
+const REACT_EVERY_MS = 800; // more often than this is ignored
 
 export class Link {
   // transport: { send(data, peerId), peers(), onMessage(fn), onPeerJoin(fn), onPeerLeave(fn), leave() }
-  // handlers:  { createMatch(guestName), onChange(), onNext(gameNumber), onNote(text), pairKeyFor(id), onFriend({ id, name, pairKey }) }
+  // handlers:  { createMatch(guestName), onChange(), onNext(gameNumber), onReaction(face), onNote(text), pairKeyFor(id), onFriend({ id, name, pairKey }) }
   constructor({ role, transport, me, opponentId = null, match = null, version = APP_VERSION }, handlers) {
     Object.assign(this, { role, transport, me, opponentId, match, version, handlers });
     this.status = 'waiting'; // waiting | connected | lost | full | version | left
@@ -55,6 +56,8 @@ export class Link {
 
   // Guest: asks the host to move the series on.
   requestNext() { this.#send({ type: 'NEXT', gameNumber: this.match.gameNumber }); }
+
+  react(face) { this.#send({ type: 'REACT', face }); }
 
   requestRematch() { this.#send({ type: 'REMATCH' }); }
 
@@ -176,6 +179,11 @@ export class Link {
         break;
       case 'REMATCH': this.opponentWantsRematch = true; break;
       case 'NEXT': if (this.role === 'host') this.handlers.onNext?.(m.gameNumber); return;
+      case 'REACT':
+        if (Date.now() - (this.reactedAt || 0) < REACT_EVERY_MS) return;
+        this.reactedAt = Date.now();
+        this.handlers.onReaction?.(m.face);
+        return;
       case 'QUIT': this.#setStatus('left'); return;
       default: return;
     }

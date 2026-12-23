@@ -10,6 +10,10 @@ const isListed = (id) => GAMES.some((game) => game.id === id);
 
 const createState = ({ starter, options }) => ({ starter, available: options.available, picked: null, surprise: false });
 
+// Tic-Tac-Toe comes in two styles, and whoever picks it says which.
+const MODES = ['vanishing', 'classic'];
+const styleOf = ({ gameId, mode }) => (gameId === 'tic-tac-toe' && MODES.includes(mode) ? { mode } : {});
+
 const activeSeats = (s) => (s.picked ? [] : [s.starter]);
 
 export default {
@@ -22,9 +26,9 @@ export default {
   activeSeats,
   legalMoves: (s, seat) => (activeSeats(s).includes(seat) ? s.available.map((gameId) => ({ type: 'choose', gameId })) : []),
   // A move without a game means "Surprise me".
-  prepare: (s, seat, move, random) => ({ type: 'choose', seat, gameId: move.gameId || pickOne(s.available, random), surprise: !move.gameId }),
+  prepare: (s, seat, move, random) => ({ type: 'choose', seat, gameId: move.gameId || pickOne(s.available, random), surprise: !move.gameId, ...styleOf(move) }),
   reduce: (s, event) => (event?.type === 'choose' && activeSeats(s).includes(event.seat) && s.available.includes(event.gameId)
-    ? { ...s, picked: event.gameId, surprise: event.surprise === true } : s),
+    ? { ...s, picked: event.gameId, surprise: event.surprise === true, ...styleOf(event) } : s),
   result: (s) => (s.picked ? { winner: s.starter, detail: '' } : null),
   viewFor: (s, seat) => ({ ...s, seat }),
   timeoutMove: () => ({ type: 'choose' }),

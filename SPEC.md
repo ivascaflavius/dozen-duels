@@ -21,7 +21,7 @@ The individual games are familiar and free elsewhere. What makes this worth play
 - Playing with strangers, public lobbies, global leaderboards
 - More than two players, spectators, free-text chat
 - Protection against a determined cheater (see 5.6)
-- Twist cards, wagers, computer characters, unlockable themes, reactions (see 7)
+- Twist cards, wagers, computer characters, unlockable themes (see 7)
 
 ## 2. Ways to play
 
@@ -90,6 +90,8 @@ The computer bans and chooses at random from what's allowed. It never skips its 
 
 Both players choose secretly and the choices are revealed together. Matching choices are replayed. If time runs out, a choice is made at random.
 
+It plays as a face-off: both fists shake three times, open together, and the winner's hand grows while the other fades. A draw says so before both pick again. Nothing else on screen gives the result away before the hands do.
+
 | Used for | Format | On the same phone |
 |---|---|---|
 | Who starts the third round of Tic-Tac-Toe | One throw | Coin toss instead |
@@ -123,7 +125,7 @@ Computer levels follow one pattern: **Easy** makes obvious mistakes, **Normal** 
 - 3×3 grid. Three in a row wins a round. Best of three rounds: one player starts the first and the other starts the second. If a third is needed, **Rock Paper Scissors** decides who starts it (see 3.6).
 - **Vanishing mode:** each player has at most three marks. Placing a fourth removes your oldest first, then the line is checked. You can't place into the square being vacated. The mark about to vanish is shown faded.
 - **Classic mode:** normal rules. If rounds won are equal after three, the game is a draw.
-- A series always uses Vanishing, because Classic is usually a draw between experienced players. A single game lets you choose.
+- Whoever picks the game picks the mode: on the setup screen for a single game or a Playlist, otherwise when choosing the next game. **Surprise me,** the computer and the daily challenge use Vanishing, because Classic is usually a draw between experienced players.
 - A Vanishing round with no winner after 40 marks is a drawn round.
 - **Computer:** Easy often plays at random, Normal looks two moves ahead, Hard searches deeper.
 
@@ -329,6 +331,7 @@ Rules that matter:
 | `READING` | A player has the quick help open, or has finished with it |
 | `NEXT` | Guest asks the host to move the series on |
 | `REMATCH` | Guest asks the host for another game |
+| `REACT` | A reaction, sent by number (see 7) |
 
 Every `EVENT` carries `matchId`, `gameNumber`, `seat`, `n` (that seat's own counter) and `after` (how many of the other seat's events had been applied). A phone:
 - accepts events only from the locked-in opponent, and only for the opponent's seat
@@ -500,6 +503,8 @@ Anyone should be able to start a game they've never played after a few seconds o
 11. **Quick help:** before a game, from the menu and from the pause menu (see 5.15)
 12. **About:** the author, privacy, credits, license, version and a link to the code
 
+On menus that can be longer than the phone, the title and the main buttons stay in place and only the middle scrolls.
+
 A single game skips 4, 5 and 9. Full Dozen and Playlist skip 4, and Playlist also skips 5.
 
 ## 7. Replay features
@@ -508,8 +513,9 @@ A single game skips 4, 5 and 9. Full Dozen and Playlist skip 4, and Playlist als
 - **Daily challenge:** the same three games and setups for everyone, against the Normal computer, with a result to share as text. The first finished attempt counts. It's made from the date alone, so it needs no server: three games of different types, in the player's own calendar day. The same moves also meet the same dice and the same replies. An unfinished one can be continued until midnight, and it can be replayed for fun.
 - **Backup:** Safari can delete a website's saved data after about a week without a visit if it isn't installed, and clearing browser data always does. Records offers a backup to copy or save as a file, and a way to restore it. Restoring merges rather than overwrites. Friends come back too, if the phone hasn't met anyone new since. The backup contains the player ID and pair keys, so the screen says to keep it private.
 - **Quick rematch** after every match.
+- **Reactions** in online games: six faces behind the smiley next to the turn text, and on the result. They pop up by the sender's name for a few seconds, at most one every second and a half, and never touch the game or its clock. Settings can turn them off.
 
-**Ideas for later:** a fixed set of reactions to send during online play, twist cards, one wager per match, computer characters with a boss run through all 12, unlockable themes, and more games. Shuffleboard and Penalty Shootout are first in line, followed by Bowling.
+**Ideas for later:** twist cards, one wager per match, computer characters with a boss run through all 12, unlockable themes, and more games. Shuffleboard and Penalty Shootout are first in line, followed by Bowling.
 
 ## 8. Tests
 

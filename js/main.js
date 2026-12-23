@@ -3,7 +3,7 @@
 // Everything on screen is drawn from the state below by render().
 
 import { T } from './text.js';
-import { h, piece } from './shell/dom.js';
+import { h, piece, pinned } from './shell/dom.js';
 import { gameIcon, sign, labeled } from './shell/icons.js';
 import { playSound, playMusic } from './shell/audio.js';
 import { getFriends, findFriend, rememberFriend, forgetFriend, pairKeyFor, pairRoom, pairRole } from './shell/friends.js';
@@ -23,6 +23,9 @@ import * as Diagnostics from './shell/diagnostics.js';
 import * as Updates from './shell/updates.js';
 import { record } from './shell/records.js';
 import { dayOf, dailyGames, dailyResult, saveDaily } from './shell/daily.js';
+import { createReactions } from './shell/reactions.js';
+import { styleButtons } from './shell/hands.js';
+import { FACE_OFF_MS } from './shell/throw.js';
 import { createExtras } from './extras.js';
 
 const app = document.getElementById('app');
@@ -63,6 +66,12 @@ function choices(label, options, current, onPick) {
     }, labeled(CHOICE_SIGNS[value], name)))));
 }
 
+// Tic-Tac-Toe's two styles.
+const styleField = (label = T.setup.style) => [
+  choices(label, T.setup.modes, getSettings().mode, (mode) => { changeSettings({ mode }); render(); }),
+  h('p', { class: 'note' }, T.setup.modeHints[getSettings().mode]),
+];
+
 const gameTiles = (current, onPick) => h('div', { class: 'tiles small-tiles' }, GAMES.map(({ id, type }) => h('button', {
   class: `tile type-${type}${current === id ? ' on' : ''}`, type: 'button', 'aria-pressed': String(current === id), onclick: () => onPick(id),
 }, gameIcon(id), h('b', {}, T.games[id].name))));
@@ -90,7 +99,7 @@ function chosenMatch() {
   const format = formatNow();
   if (format !== 'single') {
     const playlist = format === 'playlist' ? playlistNow() : null;
-    return { format, game: openingStep({ format, playlist }), options: {}, playlist };
+    return { format, game: openingStep({ format, playlist }), options: playlist?.includes('tic-tac-toe') ? { mode } : {}, playlist };
   }
   const id = isListed(game) ? game : GAMES[0].id;
   return { format, game: id, options: optionsFor(id, mode), playlist: null };
@@ -190,15 +199,15 @@ function tryGame(gameId) {
 }
 
 // The card's animation keeps running while the rest of the screen is redrawn.
-let demo = null; // { gameId, el, player }
-function demoFor(gameId) {
-  if (demo?.gameId === gameId) return demo.el;
+let demo = null; // { gameId, mode, el, player }
+function demoFor(gameId, mode) {
+  if (demo?.gameId === gameId && demo.mode === mode) return demo.el;
   stopDemo();
-  const current = { gameId, el: h('div', { class: 'demo-place' }), player: null };
+  const current = { gameId, mode, el: h('div', { class: 'demo-place' }), player: null };
   demo = current;
   Promise.all([loadGame(gameId), loadDemo(gameId)]).then(([rules, script]) => {
     if (demo !== current) return;
-    current.player = createDemo(rules, script);
+    current.player = createDemo(rules, script[mode] || script);
     current.el.replaceChildren(current.player.el);
   }).catch(() => {}); // the words are enough without it
   return current.el;
@@ -210,7 +219,7 @@ function stopDemo() {
 
 function helpCard(gameId, mode = optionsFor(gameId).mode) {
   const lines = T.help.lines[mode === 'classic' ? `${gameId}-classic` : gameId];
-  return [h('h2', {}, T.games[gameId].name), demoFor(gameId), h('ol', { class: 'rules' }, lines.map((line) => h('li', {}, line)))];
+  return [h('h2', {}, T.games[gameId].name), demoFor(gameId, mode), h('ol', { class: 'rules' }, lines.map((line) => h('li', {}, line)))];
 }
 
 function saveMatch(match) {
@@ -234,7 +243,7 @@ function makeSounds(key) {
   const sameStep = heard?.key === key;
   const event = entries.at(-1)?.event;
   if (sameStep && entries.length > heard.count && !event.type.startsWith('@')) playSound(match.rules.soundFor(match.state, event));
-  if (online && heard && canAct && !heard.canAct && !session.paused) playSound('turn');
+  if (online && heard && canAct && !heard.canAct && !session.paused && event?.type !== 'throw') playSound('turn');
   heard = { key, count: entries.length, canAct };
 }
 
@@ -255,12 +264,14 @@ function onSessionChange() {
   if (session.outcome && (session.match.kind === 'game' || session.match.finished()) && resultFor !== key) {
     const current = session;
     // Leave the finished board on screen for a moment first.
-    setTimeout(() => { if (session === current && keyOf(session.match) === key && resultFor !== key) { resultFor = key; resultSound(); render(); } }, RESULT_DELAY_MS);
+    setTimeout(() => { if (session === current && keyOf(session.match) === key && resultFor !== key) { resultFor = key; resultSound(); render(); } }, session.match.kind === 'decider' && !session.match.log.abandoned ? FACE_OFF_MS + 600 : RESULT_DELAY_MS);
   }
   render();
 }
 
 function endSession() {
+  reactions.clear();
+  frame.faces.classList.add('hidden');
   session?.close();
   session = null;
   gameView?.view.destroy();
@@ -338,6 +349,7 @@ async function connect({ role, code = null, friendId = null, format = 'single', 
     onChange: () => { if (online === attempt) onLinkChange(); },
     onNote: Diagnostics.note,
     onNext: (step) => { if (session && step === session.match.gameNumber && session.match.kind === 'game') session.advance(); },
+    onReaction: (face) => { if (online === attempt && session && getSettings().reactions) { reactions.show(session.link.seat === 'host' ? 'guest' : 'host', face); playSound('tap'); } },
     pairKeyFor,
     onFriend: rememberFriend,
   });
@@ -432,9 +444,10 @@ function pause() {
 }
 
 // Another single game with the same person.
-function playAnother(gameId) {
+function playAnother(gameId, mode = null) {
+  if (gameId === 'tic-tac-toe' && !mode) { openDialog('style'); return; }
   dialogs = [];
-  session.playAgain({ gameId, options: optionsFor(gameId) });
+  session.playAgain({ gameId, options: optionsFor(gameId, mode) });
 }
 
 // ---------------------------------------------------------------- menu screens
@@ -472,8 +485,7 @@ const SCREENS = {
       format === 'playlist' && playlistField((playlist) => change({ playlist })),
       single && h('div', { class: 'field' }, h('span', { class: 'field-label' }, T.setup.game), gameTiles(s.game, (game) => change({ game }))),
       single && h('p', { class: 'note' }, T.games[s.game].how),
-      single && s.game === 'tic-tac-toe' && choices(T.setup.style, T.setup.modes, s.mode, (mode) => change({ mode })),
-      single && s.game === 'tic-tac-toe' && h('p', { class: 'note' }, T.setup.modeHints[s.mode]),
+      (single ? s.game === 'tic-tac-toe' : format === 'playlist' && playlistNow().includes('tic-tac-toe')) && styleField(single ? T.setup.style : T.setup.playlistStyle),
       setupMode === 'computer' && choices(T.setup.level, T.setup.levels, s.level, (level) => change({ level })),
       setupMode !== 'computer' && nameField(T.setup.yourName, 'name', 'Player'),
       setupMode === 'local' && nameField(T.setup.rivalName, 'rivalName', T.setup.rivalDefault),
@@ -568,13 +580,22 @@ function strip() {
 
 const undo = h('button', { class: 'undo', type: 'button', onclick: () => { playSound('tap'); session?.undo(); } }, labeled('undo', T.game.undo));
 const frame = { strip: h('p', { class: 'strip' }), status: h('p', { class: 'status', 'aria-live': 'polite' }), head: h('header', { class: 'players' }), stage: h('div', { class: 'stage' }) };
+const reactions = createReactions({ send: (face) => { if (!online?.link) return; online.link.react(face); reactions.show(online.link.seat, face); } });
+frame.faces = reactions.row(() => frame.faces.classList.add('hidden'));
+frame.faces.classList.add('hidden');
+frame.react = h('button', { class: 'react', type: 'button', 'aria-label': T.reactions.title, onclick: () => frame.faces.classList.toggle('hidden') }, sign('smile'));
+document.addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.faces, .react')) frame.faces.classList.add('hidden'); });
+const canReact = () => !!online && getSettings().reactions && online.link?.status === 'connected';
 frame.pause = h('button', { class: 'pause', type: 'button', 'aria-label': T.game.pause, onclick: pause }, h('i'), h('i'));
 frame.head.append(h('span'), frame.pause, h('span'));
-const gamePage = h('div', { class: 'game' }, frame.head, timerBar, frame.strip, h('div', { class: 'status-row' }, frame.status, undo), frame.stage);
+const gamePage = h('div', { class: 'game' }, frame.head, timerBar, frame.strip, h('div', { class: 'status-row' }, frame.status, undo, frame.faces, frame.react), frame.stage);
 
-function drawGame() {
+// Names, points and whose turn it is. Drawn after the game, which may still
+// be showing how a throw ended: then nothing else gives it away.
+function drawFrame() {
   const { match } = session;
-  const active = match.log.activeSeats();
+  const revealing = !!gameView?.view.revealing;
+  const active = revealing ? [] : match.log.activeSeats();
   const score = match.score();
   const plate = (seat) => h('div', { class: `plate ${seat}${active.includes(seat) ? ' active' : ''}` },
     piece(seat), h('span', { class: 'plate-name' }, nameOf(seat)), h('b', { 'aria-label': `${score[seat]} ${T.game.wins}` }, String(score[seat])));
@@ -582,17 +603,28 @@ function drawGame() {
   frame.pause.disabled = !!match.finished();
   frame.head.firstChild.replaceWith(plate('host'));
   frame.head.lastChild.replaceWith(plate('guest'));
-  frame.status.textContent = turnText();
+  frame.status.textContent = revealing ? T.game.revealing : turnText();
   frame.strip.replaceChildren(...strip());
   undo.classList.toggle('hidden', !session.undoable);
   undo.disabled = !session.canUndo;
+  frame.react.classList.toggle('hidden', !canReact());
+  frame.status.classList.toggle('narrow', !!online);
+  if (!canReact()) frame.faces.classList.add('hidden');
+}
 
+function drawGame() {
+  drawView();
+  drawFrame();
+}
+
+function drawView() {
+  const { match } = session;
   // Nothing of the last player's view may stay behind the cover.
   const view = session.view();
   const key = view && `${match.id}:${match.gameNumber}:${match.rules.hasSecrets ? session.viewer : ''}:${session.undone || 0}`;
   if (gameView && gameView.key !== key) { gameView.view.destroy(); gameView = null; }
   if (!view) return;
-  gameView ||= { key, view: match.rules.mount(frame.stage, { onMove: (move) => session?.act(move), playSound, settings: getSettings() }) };
+  gameView ||= { key, view: match.rules.mount(frame.stage, { onMove: (move) => session?.act(move), playSound, settings: getSettings(), redraw: () => { if (session && screen === 'game') drawFrame(); } }) };
   gameView.view.update(view, { canAct: session.canAct(), names: shownNames(), history: match.history, bans: match.bans || [], samePhone: session.mode === 'local', online: !!online });
 }
 
@@ -626,6 +658,7 @@ function gameResult(match) {
     h('p', { class: 'points' }, outcome.winner === 'draw' ? T.series.each(won.host) : `${nameOf(outcome.winner)}: ${T.series.points(won[outcome.winner])}`),
     scoreLine(match.score()),
     h('p', { class: 'note' }, match.needsDecider ? T.series.level : match.nextUp ? T.series.upNext(T.games[match.nextUp].name) : chooser === T.you ? T.series.nextYou : T.series.next(chooser)),
+    canReact() && reactions.row(),
     button('next', T.series.continue, () => session.advance(), 'primary'),
     button('leave', T.pause.leave, askToLeave, 'quiet'),
   ];
@@ -651,6 +684,7 @@ function finalResult(match, link, end) {
     counted && (counted.id === match.id ? extras.shareButton(match.daily, counted) : h('p', { class: 'note' }, T.daily.first)),
     gone && h('p', { class: 'note' }, T.result.left(opponent)),
     !gone && link?.opponentWantsRematch && h('p', { class: 'note' }, T.result.wantsRematch(opponent)),
+    canReact() && reactions.row(),
     !gone && !match.daily && session.leads && button('again', T.result.rematch, () => session.playAgain(), 'primary'),
     !gone && session.leads && !match.isSeries && button('games', T.result.another, () => openDialog('pick')),
     !gone && !session.leads && (askedRematch ? h('p', { class: 'note' }, T.result.asked) : button('again', T.result.askRematch, () => { askedRematch = true; link.requestRematch(); render(); }, 'primary')),
@@ -669,13 +703,13 @@ const DIALOGS = {
     button('leave', T.pause.leave, askToLeave, 'quiet')],
 
   // Before a game, for whoever hasn't played it on this phone.
-  rules: () => [...helpCard(session.match.gameId, session.match.options?.mode), online && h('p', { class: 'note' }, T.help.soon), button('check', T.help.ready, ready, 'primary')],
+  rules: () => [...helpCard(session.match.gameId, session.match.state.mode || 'vanishing'), online && h('p', { class: 'note' }, T.help.soon), button('check', T.help.ready, ready, 'primary')],
 
   help: () => [h('h2', {}, T.help.title), h('p', { class: 'note' }, T.help.pick), gameTiles(null, (gameId) => openDialog('card', { gameId })), button('close', T.close, closeDialog, 'quiet')],
 
   card: ({ gameId }) => (session
-    ? [...helpCard(gameId, session.match.options?.mode), button('check', T.help.done, closeDialog, 'primary')]
-    : [...helpCard(gameId), button('computer', T.help.try, () => tryGame(gameId), 'primary'), button('games', T.help.another, closeDialog, 'quiet')]),
+    ? [...helpCard(gameId, session.match.state.mode || 'vanishing'), button('check', T.help.done, closeDialog, 'primary')]
+    : [...helpCard(gameId), gameId === 'tic-tac-toe' && styleField(), button('computer', T.help.try, () => tryGame(gameId), 'primary'), button('games', T.help.another, closeDialog, 'quiet')]),
 
   // The clock doesn't stop for this one.
   running: () => [h('h2', {}, T.pause.running), button('play', T.pause.resume, closeDialog, 'primary'), button('leave', T.pause.leave, askToLeave, 'quiet')],
@@ -705,6 +739,8 @@ const DIALOGS = {
 
   pick: () => [h('h2', {}, T.result.pickGame), gameTiles(session.match.gameId, playAnother), button('close', T.cancel, closeDialog, 'quiet')],
 
+  style: () => [h('h2', {}, T.result.pickStyle), styleButtons((mode) => playAnother('tic-tac-toe', mode)), button('back', T.back, closeDialog, 'quiet')],
+
   failed: ({ reason }) => [h('h2', {}, T.online.failedTitle), h('p', {}, T.online.failures[reason] || T.online[reason]),
     button('close', T.close, closeDialog, 'primary'), button('signal', T.online.details, () => openDialog('details'))],
 
@@ -720,6 +756,7 @@ const DIALOGS = {
         changeSettings({ timer: e.target.checked });
         if (session && !online) { session.timerOn = e.target.checked; session.update(); }
       } }), sign('clock'), h('span', {}, T.settings.timer, h('small', {}, T.settings.timerHint))),
+      h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.reactions, onchange: (e) => { changeSettings({ reactions: e.target.checked }); render(); } }), sign('smile'), h('span', {}, T.settings.reactions, h('small', {}, T.settings.reactionsHint))),
       choices(T.help.setting, T.help.settings, s.help, (help) => { changeSettings({ help }); render(); }),
       !session && getFriends().length > 0 && h('div', { class: 'field' }, fieldLabel('people', T.settings.friends),
         getFriends().map(({ id, name }) => h('div', { class: 'friend' }, h('span', {}, name), h('button', { class: 'btn', type: 'button', 'aria-label': T.settings.removeLabel(name), onclick: () => { forgetFriend(id); render(); } }, labeled('trash', T.settings.remove))))),
@@ -743,6 +780,10 @@ const DIALOGS = {
 
 const currentDialog = () => dialogs.at(-1)?.kind || matchDialog();
 
+// Dialogs that can be longer than a phone, with how many buttons stay in view.
+const PINNED = { settings: 1, details: 1, help: 1, pick: 1, rules: 1, card: 2, result: 3, backup: 1, restore: 1, install: 2 };
+const scroller = (root) => root.querySelector('.scroll') || root.querySelector('.sheet') || root.firstElementChild;
+
 let shownDialog = null;
 function drawDialog() {
   const kind = currentDialog();
@@ -750,11 +791,12 @@ function drawDialog() {
   if (!kind) { overlay.replaceChildren(); shownDialog = null; return; }
   if (kind === 'running' && shownDialog === kind) return; // the same, for the same reason
   const content = h('div', { class: `sheet sheet-${kind}`, role: 'dialog', 'aria-modal': 'true', tabindex: '-1' }, DIALOGS[kind](dialogs.at(-1) || {}));
+  if (kind in PINNED) pinned(content, PINNED[kind]);
   const isNew = shownDialog !== kind;
   if (!isNew) content.classList.add('steady');
-  const scroll = isNew ? 0 : overlay.querySelector('.sheet')?.scrollTop || 0;
+  const scroll = isNew ? 0 : scroller(overlay)?.scrollTop || 0;
   overlay.replaceChildren(h('div', { class: `backdrop behind-${kind}` }, content));
-  content.scrollTop = scroll;
+  scroller(overlay).scrollTop = scroll;
   if (isNew) content.focus();
   shownDialog = kind;
 }
@@ -768,12 +810,12 @@ function render({ dialogs: redrawDialog = true } = {}) {
     drawGame();
   } else {
     const name = screen === 'game' ? 'menu' : screen;
-    const page = SCREENS[name]();
+    const page = name === 'menu' ? SCREENS.menu() : pinned(SCREENS[name]());
     // The same page redrawn stays where it was scrolled to.
-    const top = shownPage === name ? app.firstChild?.scrollTop || 0 : 0;
+    const top = shownPage === name ? scroller(app)?.scrollTop || 0 : 0;
     const listed = app.querySelectorAll('.chip').length;
     app.replaceChildren(page);
-    page.scrollTop = top;
+    scroller(app).scrollTop = top;
     if (shownPage === name && page.querySelectorAll('.chip').length > listed) page.querySelector('.playlist').scrollLeft = 9999;
     shownPage = name;
   }

@@ -123,6 +123,7 @@ const PARSERS = {
   RESUME: () => ({}),
   READING: (m) => (isCount(m.gameNumber) ? { gameNumber: m.gameNumber, on: m.on === true } : null),
   REMATCH: () => ({}),
+  REACT: (m) => (isCount(m.face) && m.face < 6 ? { face: m.face } : null),
   QUIT: () => ({}),
 };
 

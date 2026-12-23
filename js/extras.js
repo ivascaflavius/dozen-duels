@@ -88,7 +88,8 @@ export function createExtras({ button, go, render, openDialog, closeDialog, star
         h('p', { class: 'big' }, T.about.author), h('p', {}, T.about.games),
         h('h3', {}, T.about.privacyTitle), h('p', {}, T.about.privacy),
         h('h3', {}, T.about.creditsTitle), h('p', {}, T.about.credits), h('p', {}, T.about.license),
-        h('div', { class: 'stack end' }, link('code', T.about.source, REPOSITORY), link('list', T.about.readLicense, `${REPOSITORY}/blob/main/LICENSE`), button('back', T.back, () => go('menu'), 'quiet')));
+        h('div', { class: 'stack' }, link('code', T.about.source, REPOSITORY), link('list', T.about.readLicense, `${REPOSITORY}/blob/main/LICENSE`)),
+        h('div', { class: 'stack end' }, button('back', T.back, () => go('menu'), 'quiet')));
     },
   };
 

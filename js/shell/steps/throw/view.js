@@ -1,22 +1,26 @@
 import { h } from '../../dom.js';
-import { hands, threw } from '../../hands.js';
+import { createThrowPanel } from '../../hands.js';
 import { T } from '../../../text.js';
 
-export function mount(root, { onMove }) {
-  const area = h('div', { class: 'throw-area' });
-  root.append(area);
+export function mount(root, { onMove, playSound }) {
+  const panel = createThrowPanel({ onPick: (choice) => onMove({ type: 'throw', choice }), playSound });
+  root.append(h('div', { class: 'throw-area' }, panel.el));
   return {
-    update(view, { names, canAct }) {
-      const { last } = view;
-      const mine = view.throw.picks[view.seat];
-      const outcome = last && (last.winner ? T.throw.won(names[last.winner]) : T.throw.again);
-      area.replaceChildren(...[
-        h('p', { class: 'throw-title' }, view.target > 1 ? T.throw.decider : T.throw.starter),
-        view.target > 1 && h('p', { class: 'pips big-pips' }, `${view.wins.host} – ${view.wins.guest}`),
-        !view.done && hands(mine, canAct, (choice) => onMove({ type: 'throw', choice })),
-        h('p', { class: 'hint', 'aria-live': 'polite' }, mine ? T.throw.picked : last ? `${threw(last.picks, names)} ${outcome}` : ''),
-      ].filter(Boolean));
+    update(view, { names, canAct, samePhone }) {
+      const { wins, target, last, done } = view;
+      panel.update({
+        title: target > 1 ? T.throw.decider : T.throw.starter,
+        score: target > 1 && `${wins.host} – ${wins.guest}`,
+        key: `${wins.host}:${wins.guest}:${view.throw.attempt}`,
+        throw: view.throw,
+        seat: view.seat,
+        covered: samePhone,
+        over: done,
+        last,
+        names,
+        canAct,
+      });
     },
-    destroy() { root.replaceChildren(); },
+    destroy() { panel.destroy(); root.replaceChildren(); },
   };
 }

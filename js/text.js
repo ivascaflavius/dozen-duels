@@ -178,6 +178,7 @@ export const T = {
     level: 'Difficulty',
     levels: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
     style: 'Style',
+    playlistStyle: 'Tic-Tac-Toe style',
     modes: { vanishing: 'Vanishing', classic: 'Classic' },
     modeHints: {
       vanishing: 'You keep three marks. A fourth makes your oldest one vanish.',
@@ -222,6 +223,7 @@ export const T = {
     undo: 'Undo',
     waitingFor: (name) => `Waiting for ${name}`,
     over: 'Game over',
+    revealing: 'Rock, paper, scissors…',
     wins: 'wins',
     gamesWon: (a, x, y, b, draws) => `Games won: ${a} ${x} – ${y} ${b}${draws ? `, ${draws === 1 ? '1 draw' : `${draws} draws`}` : ''}`,
   },
@@ -270,9 +272,16 @@ export const T = {
   throw: {
     starter: 'Rock, paper, scissors: who starts the final?',
     decider: 'Rock, paper, scissors: first to two wins the match.',
-    again: 'Same again! Pick once more.',
+    pick: 'Pick in secret. You’ll both show at once.',
+    level: 'It’s a draw!',
+    both: (pick) => `You both threw ${pick}.`,
+    again: (pick) => `Both threw ${pick}. Pick again!`,
+    count: ['Rock…', 'Paper…', 'Scissors…'],
+    versus: 'vs',
+    choosing: 'Choosing…',
+    ready: 'Ready',
+    beats: { rock: 'Rock breaks Scissors.', paper: 'Paper wraps Rock.', scissors: 'Scissors cut Paper.' },
     picked: 'Waiting for the other pick…',
-    threw: (a, x, b, y) => `${a}: ${x}. ${b}: ${y}.`,
     won: (name) => (name === 'You' ? 'You win it.' : `${name} wins it.`),
     picks: { rock: 'Rock', paper: 'Paper', scissors: 'Scissors' },
   },
@@ -322,6 +331,7 @@ export const T = {
     rematch: 'Rematch',
     another: 'Another game',
     pickGame: 'Which game?',
+    pickStyle: 'Which style?',
     menu: 'Menu',
     askRematch: 'Ask for a rematch',
     asked: 'Asked. Waiting for the host…',
@@ -340,8 +350,15 @@ export const T = {
     removeLabel: (name) => `Remove ${name}`,
     theme: 'Theme',
     themes: { auto: 'Match phone', light: 'Light', dark: 'Dark' },
+    reactions: 'Reactions in online games',
+    reactionsHint: 'Faces you can send each other while playing.',
     timer: 'Turn timer when playing on this phone',
     timerHint: 'Always on for online games.',
+  },
+
+  reactions: {
+    title: 'Send a reaction',
+    names: ['Nice one', 'Ha ha', 'Wow', 'Oh no', 'Too easy', 'Good game'],
   },
 
   details: {
@@ -368,6 +385,7 @@ export const T = {
     roundDrawn: 'Round drawn',
     fading: 'The faded mark goes next.',
     throwTitle: 'Rock, paper, scissors: who starts the last round?',
+    starts: (name) => (name === 'You' ? 'You won the throw, so you start.' : `${name} won the throw and starts.`),
     tossed: (name) => `Coin toss: ${name} starts.`,
   },
 

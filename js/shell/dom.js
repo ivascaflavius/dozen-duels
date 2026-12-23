@@ -14,6 +14,27 @@ export function h(tag, props = {}, ...children) {
   return el;
 }
 
+// Keeps a menu's title at the top and its buttons at the bottom, so only what's
+// between them scrolls. `buttons` is how many at the end to keep in view;
+// a page has them in its .end already.
+export function pinned(el, buttons = 0) {
+  const all = [...el.children];
+  const title = all.findIndex((child) => child.matches('h2'));
+  const top = all.slice(0, title + 1);
+  let bottom = all.filter((child) => child.matches('.end'));
+  if (!bottom.length) {
+    for (const child of all.slice(title + 1).reverse()) {
+      if (bottom.length === buttons || !child.matches('.btn')) break;
+      bottom.unshift(child);
+    }
+    bottom = [h('div', { class: 'stack end' }, bottom)];
+  }
+  const middle = all.filter((child) => !top.includes(child) && !bottom.includes(child) && child.parentNode === el);
+  el.classList.add('pinned');
+  el.replaceChildren(h('div', { class: 'top' }, top), h('div', { class: 'scroll' }, middle), ...bottom);
+  return el;
+}
+
 // Only for drawings written in this project, never for received text.
 export function drawing(markup, className = '') {
   const el = h('span', { class: `drawing ${className}`, 'aria-hidden': 'true' });

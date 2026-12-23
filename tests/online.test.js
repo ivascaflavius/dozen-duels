@@ -184,3 +184,20 @@ test('a pair room only ever accepts the friend it is for', async () => {
   await settle();
   assert.deepEqual([host.status, friend.status], ['connected', 'connected']);
 });
+
+test('reactions reach the other phone, not too often, and only real ones', async () => {
+  const { host, guest } = await pair();
+  const seen = [];
+  guest.handlers.onReaction = (face) => seen.push(face);
+  const before = structuredClone(guest.match.state);
+  host.react(2);
+  host.react(3); // too soon after the first
+  await settle();
+  assert.deepEqual(seen, [2]);
+  guest.reactedAt = 0;
+  host.react(5);
+  await settle();
+  assert.deepEqual(seen, [2, 5]);
+  assert.deepEqual(guest.match.state, before);
+  for (const face of [-1, 6, 1.5, '1', null, undefined]) assert.equal(parseMessage({ type: 'REACT', face }), null);
+});

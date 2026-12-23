@@ -2,12 +2,13 @@
 // and a third is started by the winner of a throw (or a coin toss made when
 // the game was created, on one phone).
 
-import { createThrow, pick, waitingFor, throwViewFor, PICKS } from '../../shell/throw.js';
+import { createThrow, pick, waitingFor, throwViewFor, PICKS, FACE_OFF_MS } from '../../shell/throw.js';
 import { pickOne } from '../../shell/rng.js';
 
 export const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
 export const MAX_MARKS = 3;
 export const ROUND_LIMIT = 40; // marks placed in a vanishing round before it's a draw
+export const RECAP_MS = 1700; // how long a finished round stays on screen
 const ROUNDS = 3;
 const SEATS = ['host', 'guest'];
 const other = (seat) => (seat === 'host' ? 'guest' : 'host');
@@ -94,6 +95,12 @@ export function viewFor(s, seat) {
   // The mark that goes next time its owner plays.
   const fading = s.phase === 'play' && s.mode === 'vanishing' && s.marks[s.turn].length === MAX_MARKS ? s.marks[s.turn][0] : null;
   return { ...rest, seat, fading, throw: s.throw && throwViewFor(s.throw, seat), tossed: s.round === 3 && !!coinToss };
+}
+
+// Between rounds, the computer waits until you've seen how the last one ended.
+export function computerWait(view) {
+  const shown = view.placed || view.round === 1 || view.throw?.otherReady ? 0 : view.throw?.last ? FACE_OFF_MS : RECAP_MS;
+  return shown + 700 + Math.random() * 500;
 }
 
 export const timeoutMove = (s, seat, random) => pickOne(legalMoves(s, seat), random);

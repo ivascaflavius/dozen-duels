@@ -52,7 +52,7 @@ export class Match {
     const base = { ...setup, gameNumber: setup.gameNumber + 1, history: [], bans: [], playlist: null, firstStarter: starter, pick: null, chooser: null };
     const first = openingStep({ format: setup.format, gameId, playlist });
     if (setup.format === 'single') return { ...base, kind: 'game', gameId, options, starter, firstChooser: null };
-    if (setup.format === 'playlist') return { ...base, kind: 'game', gameId: first, options: {}, starter, playlist, firstChooser: null };
+    if (setup.format === 'playlist') return { ...base, kind: 'game', gameId: first, options, starter, playlist, firstChooser: null };
     const chooser = toss(random);
     return { ...base, kind: first, gameId: first, options: {}, starter: chooser, chooser, firstChooser: chooser };
   }
@@ -149,7 +149,11 @@ export class Match {
   plan(random = Math.random) {
     const outcome = this.log.outcome();
     if (!this.isSeries || !outcome || this.finished()) return null;
-    const setup = { ...this.#fields(), gameNumber: this.gameNumber + 1, options: {}, history: this.results(), pick: null };
+    // A playlist's options hold throughout. Otherwise they come with the
+    // choice of a game, and wait while a throw decides who starts it.
+    const keeps = this.playlist || this.kind === 'starter';
+    const options = (keeps ? this.options : this.kind === 'choose' && this.state.mode && { mode: this.state.mode }) || {};
+    const setup = { ...this.#fields(), gameNumber: this.gameNumber + 1, options, history: this.results(), pick: null };
     const game = (gameId, starter) => ({ ...setup, kind: 'game', gameId, starter });
     // What follows once the next game is known. It will be number `index`, from 0.
     const lead = (picked, index) => {
