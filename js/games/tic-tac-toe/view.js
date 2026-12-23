@@ -1,4 +1,5 @@
 import { h, piece } from '../../shell/dom.js';
+import { hop } from '../../shell/finish.js';
 import { T } from '../../text.js';
 import { createThrowPanel } from '../../shell/hands.js';
 import { RECAP_MS } from './rules.js';
@@ -68,6 +69,11 @@ export function mount(root, { onMove, playSound, redraw = () => {} }) {
       info = nextInfo;
       shownRound ??= view.lastRound ? view.lastRound.round : 0;
       if (!recap) draw();
+    },
+    // The winning line, or if the last round was drawn, all of the winner's marks.
+    finish(winner) {
+      const { line, marks } = view.lastRound;
+      return hop((line || marks[winner]).map((cell) => cells[cell].firstChild).filter(Boolean));
     },
     // The result of a throw is still being shown.
     get revealing() { return panel.busy; },

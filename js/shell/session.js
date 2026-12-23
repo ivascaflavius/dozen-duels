@@ -54,6 +54,9 @@ export class Session {
 
   get isHeld() { return this.paused || this.reading || !this.connected || !!this.link?.opponentPaused || !!this.link?.opponentReading; }
 
+  // Nearly over, as far as both players can see.
+  get tense() { return this.match.kind === 'game' && !this.outcome && !!this.match.rules.isTense?.(this.match.state); }
+
   canAct() {
     return !this.stopped && !this.cover && !!this.viewer && this.match.log.activeSeats().includes(this.viewer);
   }

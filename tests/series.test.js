@@ -69,12 +69,15 @@ test('whole random matches follow the rules from start to finish', () => {
     const games = steps.filter((s) => s.kind === 'game');
     assert.ok(match.finished(), 'ended without a winner');
     assert.equal(new Set(games.map((g) => g.gameId)).size, games.length, 'a game was repeated');
-    games.slice(0, 4).forEach((g, n) => assert.equal(g.starter === games[0].starter, n % 2 === 0, 'starters alternate'));
-    if (games.length === 5) {
-      const starter = steps.find((s) => s.kind === 'starter');
-      assert.equal(!!starter, i % 2 === 1, 'a throw for the final, except on one phone');
-      if (starter) assert.equal(games[4].starter, starter.log.outcome().winner);
-    } else early++;
+    games.forEach((game, n) => {
+      const before = steps[steps.indexOf(game) - 1];
+      const open = n === 0 || n === 4 || game.gameId === 'four-in-a-row';
+      assert.equal(before.kind === 'starter', open && i % 2 === 1, `a throw before game ${n + 1}, ${game.gameId}`);
+      if (before.kind === 'starter') assert.equal(game.starter === before.log.outcome().winner, game.gameId !== 'pig', 'the winner starts, but goes second in Pig');
+      if (!open) assert.equal(game.starter === games[0].starter, n % 2 === 0, 'otherwise starters alternate');
+      assert.equal(game.firstStarter, games[0].starter);
+    });
+    if (games.length < 5) early++;
     if (steps.at(-1).kind === 'decider') {
       deciders++;
       const { host, guest } = match.score();
@@ -175,7 +178,44 @@ test('playing again swaps who starts and adds up wins of the same kind', () => {
   assert.equal(again.tally.host + again.tally.guest, 1);
   assert.deepEqual([again.kind, again.history.length, again.bans], ['ban', 0, []]);
   const single = Match.start(match.planAgain({ format: 'single', gameId: 'pig', options: {} }));
-  assert.deepEqual([single.gameId, single.tally.host + single.tally.guest], ['pig', 0]);
+  assert.deepEqual([single.kind, single.pick, single.tally.host + single.tally.guest], ['starter', 'pig', 0]);
+});
+
+test('a throw comes before a single game, and a rematch swaps who starts instead', () => {
+  const throwFor = (match) => { play(match, 'host', 'rock'); play(match, 'guest', 'paper'); return Match.start(match.plan()); };
+  const play = (match, seat, choice) => match.log.play(seat, { type: 'throw', choice, seat });
+  for (const [gameId, starter] of [['four-in-a-row', 'guest'], ['pig', 'host']]) {
+    const opening = Match.create({ mode: 'online', gameId, options: { mode: 'popout' }, names: { host: 'A', guest: 'B' } });
+    assert.deepEqual([opening.kind, opening.pick, opening.finished(), opening.isFinal], ['starter', gameId, null, false]);
+    const saved = Match.fromSnapshot(parseSnapshot(JSON.parse(JSON.stringify(opening.toSnapshot()))));
+    const game = throwFor(saved);
+    assert.deepEqual([game.kind, game.gameId, game.starter, game.firstStarter], ['game', gameId, starter, starter]);
+    if (gameId === 'four-in-a-row') assert.equal(game.state.mode, 'popout');
+    game.log.play('host', { type: '@quit' });
+    const again = Match.start(game.planAgain());
+    assert.deepEqual([again.kind, again.starter === starter, again.tally.guest], ['game', false, 1]);
+    assert.equal(game.planAgain({ gameId: 'reversi' }).kind, 'starter', 'another game is not a rematch');
+    // Leaving during the throw loses, and there's no game to swap for yet.
+    opening.log.play('host', { type: '@quit' });
+    assert.deepEqual([opening.finished().winner, opening.plan(), opening.planAgain().pick], ['guest', null, gameId]);
+  }
+  for (const extra of [{ mode: 'local', gameId: 'four-in-a-row' }, { mode: 'computer', format: 'playlist', playlist: ['four-in-a-row', 'pig', 'darts'], daily: '2026-12-23' }]) {
+    assert.equal(Match.create({ ...extra, names: { host: 'A', guest: 'B' } }).kind, 'game', 'a coin toss instead');
+  }
+});
+
+test('online, the throw before a single game leads both phones into it', async () => {
+  const room = new FakeRoom();
+  const host = await openLink(room, 'host', 'Ana', { game: 'tic-tac-toe', throws: true });
+  const guest = await openLink(room, 'guest', 'Bo');
+  await settle();
+  const session = new Session({ link: host }, { onChange() {}, onTick() {}, save() {} });
+  for (const [link, choice] of [[host, 'rock'], [guest, 'paper']]) link.sendEntry(link.match.log.play(link.seat, { type: 'throw', choice, seat: link.seat }));
+  await settle();
+  await session.advance();
+  await settle();
+  assert.deepEqual([host, guest].map((l) => [l.match.kind, l.match.gameId, l.match.starter]), Array(2).fill(['game', 'tic-tac-toe', 'guest']));
+  session.close();
 });
 
 test('impossible series snapshots are refused', () => {
@@ -299,7 +339,7 @@ test('online, a game waits while either player reads the rules, but not for long
 test('whoever picks Tic-Tac-Toe picks its style, which also survives the throw for the final', () => {
   const play = (match, move, seat = match.log.activeSeats()[0]) => match.log.play(seat, match.rules.prepare(match.state, seat, move, Math.random));
   const choosing = (extra = {}) => {
-    const opening = Match.create({ mode: 'online', format: 'dozen', names: { host: 'A', guest: 'B' } });
+    const opening = Match.create({ mode: 'online', format: 'dozen', starter: 'host', names: { host: 'A', guest: 'B' } });
     return Match.start({ ...opening.toSnapshot(), ...extra });
   };
   for (const mode of ['classic', 'vanishing']) {
@@ -330,7 +370,7 @@ test('whoever picks Tic-Tac-Toe picks its style, which also survives the throw f
 
 test('a Playlist keeps a style for each game in it, also when played again', () => {
   const modes = { 'tic-tac-toe': 'vanishing', darts: 'countdown' };
-  let match = Match.create({ mode: 'online', format: 'playlist', playlist: ['pig', 'tic-tac-toe', 'darts', 'sea-battle'], options: { modes }, names: { host: 'A', guest: 'B' } });
+  let match = Match.create({ mode: 'online', format: 'playlist', starter: 'host', playlist: ['pig', 'tic-tac-toe', 'darts', 'sea-battle'], options: { modes }, names: { host: 'A', guest: 'B' } });
   const seen = [];
   for (let i = 0; i < 3; i++) {
     match = Match.fromSnapshot(parseSnapshot(JSON.parse(JSON.stringify(match.toSnapshot()))));

@@ -143,3 +143,6 @@ export const computerPause = (s) => (isSalvo(s) ? 2200 : 700);
 
 export const timeoutMove = (s, seat, random) => pickOne(legalMoves(s, seat, random), random);
 export const soundFor = (s, event) => (event.type === 'place' ? 'place' : (event.type === 'salvo' ? s.last.sunk.length : s.last.sunk) ? 'sunk' : s.last.hit || s.last.hits ? 'hit' : 'splash');
+
+// Whether it's nearly over, going only by what both players can see.
+export const isTense = (s) => s.phase === 'shoot' && SEATS.some((seat) => s.ships[seat].filter((ship) => !isSunk(ship, s.shots[other(seat)])).length === 1);

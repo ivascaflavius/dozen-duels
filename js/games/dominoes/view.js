@@ -1,5 +1,6 @@
 import { h, drawing } from '../../shell/dom.js';
 import { labeled } from '../../shell/icons.js';
+import { hop } from '../../shell/finish.js';
 import { T } from '../../text.js';
 import { TILES, plays, ends } from './rules.js';
 import { layOut, frame } from './layout.js';
@@ -51,7 +52,7 @@ export function mount(root, { onMove }) {
     const width = Math.max(w + 0.6, 8);
     const tall = Math.max(height + 0.6, 4);
     const box = [x + w / 2 - width / 2, y + height / 2 - tall / 2, width, tall];
-    const show = (t, attrs) => `<g transform="translate(${t.x} ${t.y}) rotate(${t.turn})" ${attrs}>${bone(t.near, t.far)}</g>`;
+    const show = (t, attrs) => `<g transform="translate(${t.x} ${t.y}) rotate(${t.turn})" ${attrs}><g class="tip">${bone(t.near, t.far)}</g></g>`;
     const last = view.last?.type === 'tile' ? view.last.tile : null;
     const svg = drawing(`<svg viewBox="${box.join(' ')}">${placed.map((t) => show(t, t.tile === last ? 'class="last-bone"' : '')).join('')}${ghosts.map((t) => show(t, `class="ghost" data-end="${t.end}" tabindex="0" role="button" aria-label="${text.end[t.end]}"`)).join('')}</svg>`);
     svg.removeAttribute('aria-hidden');
@@ -99,6 +100,11 @@ export function mount(root, { onMove }) {
       info = nextInfo;
       if (!info.canAct || !view.hand.includes(chosen)) chosen = null;
       drawAll();
+    },
+    // The whole line goes up one after another, from the last tile played.
+    finish() {
+      const line = [...table.querySelectorAll('.tip')];
+      return hop(line.at(-1)?.parentNode.classList.contains('last-bone') ? line.reverse() : line, 90);
     },
     destroy() { root.replaceChildren(); },
   };

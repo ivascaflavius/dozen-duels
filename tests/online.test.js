@@ -109,7 +109,7 @@ test('the host can start another game, and the tally follows', async () => {
   await settle();
   host.startMatch(Match.start(host.match.planAgain({ gameId: 'tic-tac-toe' })));
   await settle();
-  assert.deepEqual([guest.match.gameId, guest.match.gameNumber, guest.match.tally.host], ['tic-tac-toe', 2, 1]);
+  assert.deepEqual([guest.match.kind, guest.match.pick, guest.match.gameNumber, guest.match.tally.host], ['starter', 'tic-tac-toe', 2, 1]);
   assert.notEqual(guest.match.starter, undefined);
   same(host, guest);
 });

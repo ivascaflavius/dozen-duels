@@ -1,6 +1,7 @@
 import { h, piece } from '../../shell/dom.js';
 import { disc3d } from '../../shell/icons.js';
 import { pickSpot, cellAt } from '../../shell/touch.js';
+import { hop, dim } from '../../shell/finish.js';
 import { T } from '../../text.js';
 import { SIZE, openCells, count } from './rules.js';
 
@@ -46,6 +47,12 @@ export function mount(root, { onMove }) {
       });
       for (const seat of ['host', 'guest']) counts[seat].textContent = count(view.board, seat);
       hint.textContent = view.passed ? text.passed(names[view.passed]) : '';
+    },
+    // A wave from the corner through the winner's discs.
+    finish(winner) {
+      const discs = (isTheirs) => cells.filter((_, cell) => view.board[cell] && (view.board[cell] === winner) === isTheirs).map((el) => el.firstChild);
+      dim(discs(false));
+      return hop(discs(true), 40);
     },
     destroy() { root.replaceChildren(); },
   };

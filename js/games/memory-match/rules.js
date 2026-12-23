@@ -71,3 +71,9 @@ export function viewFor(s, seat) {
 
 export const timeoutMove = (s, seat, random) => pickOne(legalMoves(s, seat), random);
 export const soundFor = (s) => (s.last?.matched ? 'capture' : 'flip');
+
+// Whether it's nearly over, going only by what both players can see.
+export function isTense(s) {
+  const [least, most] = SEATS.map((seat) => countPairs(s.owners, seat)).sort((a, b) => a - b);
+  return !isOver(s) && (most === PAIRS / 2 || least === PAIRS / 2 - 1);
+}

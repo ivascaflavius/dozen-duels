@@ -1,4 +1,4 @@
-// Rock Paper Scissors between games: one throw for who starts the final game,
+// Rock Paper Scissors between games: one throw for who starts the next game,
 // or first to two for a match that ends level (SPEC 3.6).
 
 import { createThrow, pick, waitingFor, throwViewFor, PICKS } from '../../throw.js';

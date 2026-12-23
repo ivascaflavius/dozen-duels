@@ -45,8 +45,14 @@ export const TRACKS = {
 };
 
 // Everything one bar plays: [{ step, note, gain, voice }]. Pure, for the tests.
-export function barNotes(track, bar, phrase, lively = false) {
+// When it's `tense` little is left but a heartbeat and a high note now and then.
+export function barNotes(track, bar, phrase, lively = false, tense = false) {
   const chord = track.chords[bar % track.chords.length];
+  if (tense) {
+    const beats = [0, 1, 4, 5].map((step) => ({ step, note: track.key + chord[0], gain: step % 4 ? 0.14 : 0.26, voice: 'low' }));
+    const high = { step: 2, note: track.key + 24 + chord[bar % 4 ? 1 : 2], gain: 0.09, voice: 'mid' };
+    return bar % 2 ? beats : [...beats, high];
+  }
   const notes = [];
   [...track.bass].forEach((on, step) => { if (on === '1') notes.push({ step, note: track.key + chord[0], gain: 0.3, voice: 'low' }); });
   [...track.arp].forEach((on, step) => { if (on === '1') notes.push({ step, note: track.key + 12 + chord[(step + bar) % 3], gain: 0.13, voice: 'mid' }); });
@@ -112,7 +118,7 @@ export function createMusic(ctx, output) {
     if (p.at < ctx.currentTime) p.at = ctx.currentTime + 0.1; // after a pause
     while (p.at < ctx.currentTime + LOOK_AHEAD) {
       if (p.bar % 2 === 0) p.phrase = p.bar === 0 ? track.phrases[0] : track.phrases[Math.floor(Math.random() * track.phrases.length)];
-      for (const note of barNotes(track, p.bar, p.phrase, p.lively)) (note.voice === 'shake' ? shake : strike)(note, p.at + note.step * beat, p.gain);
+      for (const note of barNotes(track, p.bar, p.phrase, p.lively, p.tense)) (note.voice === 'shake' ? shake : strike)(note, p.at + note.step * beat, p.gain);
       p.at += STEPS * beat;
       p.bar++;
     }
@@ -128,8 +134,10 @@ export function createMusic(ctx, output) {
     setTimeout(() => gain.disconnect(), FADE * 1000 + 200); // drops the notes already lined up
   }
 
-  function play(name, lively, volume) {
+  // Turning tense takes effect at the next bar, without starting again.
+  function play(name, lively, volume, tense = false) {
     if (playing?.name === name && playing.lively === lively) {
+      playing.tense = tense;
       playing.gain.gain.setTargetAtTime(volume, ctx.currentTime, 0.1);
       return;
     }
@@ -138,7 +146,7 @@ export function createMusic(ctx, output) {
     gain.gain.setValueAtTime(0, ctx.currentTime);
     gain.gain.setTargetAtTime(volume, ctx.currentTime, FADE / 2);
     gain.connect(output);
-    playing = { name, lively, gain, bar: 0, at: ctx.currentTime + 0.3, phrase: '', timer: setInterval(schedule, TICK_MS) };
+    playing = { name, lively, tense, gain, bar: 0, at: ctx.currentTime + 0.3, phrase: '', timer: setInterval(schedule, TICK_MS) };
     schedule();
   }
 

@@ -36,6 +36,9 @@ const JOIN_LIMIT_MS = 45000;
 const RETRY_MS = { host: 60000, guest: 16000 };
 const RETURN_SECONDS = 45;
 const RESULT_DELAY_MS = 1600;
+const LAST_MOVE_MS = 550;
+const AFTER_FINISH_MS = 450;
+const FINISH_SOUNDS = { 'nine-mens-morris': 'sweep', checkers: 'sweep', 'sea-battle': 'sink', dominoes: 'cascade' };
 const REJOIN_WITHIN_MS = 5 * 60 * 1000; // reopened this soon: go straight back in
 
 let screen = 'menu'; // menu | daily | records | setup | join | waiting | connecting | meeting | game
@@ -164,7 +167,7 @@ async function startLocal(mode) {
 
 async function startMatch(mode, { format, game, options, playlist }) {
   const { level } = getSettings();
-  await loadGame(game);
+  await Promise.all([loadGame(game), loadGame('throw')]);
   const names = mode === 'computer'
     ? { host: T.you, guest: T.computer }
     : { host: cleanName(getSettings().name, T.setup.nameDefault), guest: cleanName(getSettings().rivalName, T.setup.rivalDefault) };
@@ -296,14 +299,39 @@ function onSessionChange() {
   }
   if (resultFor && resultFor !== key) { resultFor = null; askedRematch = false; }
   if (session.outcome && (session.match.kind === 'game' || session.match.finished()) && resultFor !== key) {
-    const current = session;
-    // Leave the finished board on screen for a moment first.
-    setTimeout(() => { if (session === current && keyOf(session.match) === key && resultFor !== key) { resultFor = key; resultSound(); render(); } }, session.match.kind === 'decider' && !session.match.log.abandoned ? FACE_OFF_MS + 600 : RESULT_DELAY_MS);
+    if (ending?.key !== key) end(key);
   }
   render();
 }
 
+// The finished board stays up for a moment, with something to celebrate a win,
+// before the result. A tap goes straight to it.
+let ending = null; // { key, timer, show }
+function end(key) {
+  const { match } = session;
+  const { winner, forfeit } = session.outcome;
+  const show = () => {
+    clearTimeout(ending?.timer);
+    ending = null;
+    if (!session || keyOf(session.match) !== key || resultFor === key) return;
+    resultFor = key;
+    resultSound();
+    render();
+  };
+  clearTimeout(ending?.timer);
+  if (match.kind === 'decider' && !match.log.abandoned) { ending = { key, timer: setTimeout(show, FACE_OFF_MS + 600) }; return; }
+  if (match.kind !== 'game' || forfeit || winner === 'draw') { ending = { key, timer: setTimeout(show, RESULT_DELAY_MS) }; return; }
+  // The last move lands first.
+  ending = { key, timer: setTimeout(() => {
+    const ms = gameView?.view.finish?.(winner) || 0;
+    if (ms) playSound(FINISH_SOUNDS[match.gameId] || 'cheer');
+    ending = { key, show, timer: setTimeout(show, Math.max(ms + AFTER_FINISH_MS, RESULT_DELAY_MS - LAST_MOVE_MS)) };
+  }, LAST_MOVE_MS) };
+}
+
 function endSession() {
+  clearTimeout(ending?.timer);
+  ending = null;
   reactions.clear();
   frame.faces.classList.add('hidden');
   session?.close();
@@ -364,7 +392,7 @@ async function connect({ role, code = null, friendId = null, format = 'single', 
   Diagnostics.startAttempt(role);
   render();
   try {
-    if (game) await loadGame(game); // ready before anyone joins
+    if (game) await Promise.all([loadGame(game), loadGame('throw')]); // ready before anyone joins
     attempt.transport = await openRoom(friendId ? pairRoom(findFriend(friendId).pairKey) : code, {
       retryMs: RETRY_MS[role],
       onNote: (text) => { Diagnostics.note(text); if (online === attempt && screen === 'meeting') render(); },
@@ -596,7 +624,8 @@ function turnText() {
   const { kind, starter } = session.match;
   if (kind === 'ban') return T.series.ban;
   if (kind === 'choose') return nameOf(starter) === T.you ? T.series.youChoose : T.series.chooses(nameOf(starter));
-  if (kind === 'starter' || kind === 'decider') return T.series[kind];
+  if (kind === 'starter') return session.match.isFinal ? T.series.finalStarter : T.series.starter;
+  if (kind === 'decider') return T.series.decider;
   if (session.outcome) return T.game.over;
   if (session.mode !== 'local') {
     if (active.length === 2) return T.game.bothTurn;
@@ -631,6 +660,8 @@ const canReact = () => !!online && getSettings().reactions && online.link?.statu
 frame.pause = h('button', { class: 'pause', type: 'button', 'aria-label': T.game.pause, onclick: pause }, h('i'), h('i'));
 frame.head.append(h('span'), frame.pause, h('span'));
 const gamePage = h('div', { class: 'game' }, frame.head, timerBar, frame.strip, h('div', { class: 'status-row' }, frame.status, undo, frame.faces, frame.react), frame.stage);
+
+gamePage.addEventListener('pointerdown', () => ending?.show?.());
 
 // Names, points and whose turn it is. Drawn after the game, which may still
 // be showing how a throw ended: then nothing else gives it away.
@@ -667,7 +698,8 @@ function drawView() {
   if (gameView && gameView.key !== key) { gameView.view.destroy(); gameView = null; }
   if (!view) return;
   gameView ||= { key, view: match.rules.mount(frame.stage, { onMove: (move) => session?.act(move), playSound, settings: getSettings(), redraw: () => { if (session && screen === 'game') drawFrame(); } }) };
-  gameView.view.update(view, { canAct: session.canAct(), names: shownNames(), history: match.history, bans: match.bans || [], samePhone: session.mode === 'local', online: !!online });
+  gameView.view.update(view, { canAct: session.canAct(), names: shownNames(), history: match.history, bans: match.bans || [], pick: match.pick, samePhone: session.mode === 'local', online: !!online, tense: session.tense });
+  frame.stage.classList.toggle('tense', session.tense);
 }
 
 // ---------------------------------------------------------------- dialogs
@@ -699,6 +731,12 @@ function verdict(winner, titles) {
     h('div', { class: 'emblem-spot' }, emblem(kind, seat), kind === 'win' && h('div', { class: 'confetti', 'aria-hidden': 'true' }, Array.from({ length: 16 }, (_, i) => h('i', { style: `--i:${i}` })))),
     h('h2', { class: `verdict-${kind}` }, winner === 'draw' ? T.result.draw : titleFor(winner, titles)),
   ];
+}
+
+function highlights(match) {
+  const notes = match.highlights();
+  const say = ({ kind, n, m }) => { const phrase = T.highlights[kind]; return typeof phrase === 'string' ? phrase : phrase(kind === 'dart' ? T.darts.hit(Math.floor(m / 10), m % 10) : n); };
+  return notes.length > 0 && h('div', { class: 'highlights' }, h('h3', {}, T.highlights.title), h('ul', { class: 'summary' }, notes.map((note) => h('li', {}, note.gameId ? gameIcon(note.gameId) : sign('trophy'), h('span', {}, say(note)), h('b', {}, nameOf(note.seat))))));
 }
 
 // Between the games of a series.
@@ -734,6 +772,7 @@ function finalResult(match, link, end) {
     // This game's own score comes first; the running count stays in the background.
     !match.isSeries && !end.forfeit && outcome.detail && h('p', { class: 'headline' }, `${T.result.detail[helpKey(match.gameId, match.state.mode)] || T.result.detail[match.gameId]}: ${outcome.detail}`),
     match.isSeries ? scoreboard(match.score()) : scoreboard(totals, T.game.gamesWon(totals.draw)),
+    highlights(match),
     match.isSeries && h('ol', { class: 'summary' }, match.results().map(({ gameId, winner }) => h('li', {}, gameIcon(gameId), h('span', {}, T.games[gameId].name), h('b', {}, winner === 'draw' ? T.series.drawn : nameOf(winner))))),
     match.isSeries && totals.host + totals.guest > 1 && h('p', { class: 'note' }, T.series.matches(nameOf('host'), totals.host, totals.guest, nameOf('guest'))),
     counted && (counted.id === match.id ? extras.shareButton(match.daily, counted) : h('p', { class: 'note' }, T.daily.first)),
@@ -897,10 +936,11 @@ function render({ dialogs: redrawDialog = true } = {}) {
   navigation.refresh();
 }
 
-// One tune for the menus and one for each type of game, livelier in the final.
+// One tune for the menus and one for each type of game, livelier in the final
+// and sparer when a game is nearly over.
 function tune() {
   const { kind, gameId, isFinal } = (screen === 'game' && session?.match) || {};
-  return kind === 'game' ? [GAMES.find((g) => g.id === gameId).type, isFinal] : ['menu', false];
+  return kind === 'game' ? [GAMES.find((g) => g.id === gameId).type, isFinal, session.tense] : ['menu', false];
 }
 
 function applyTheme() {

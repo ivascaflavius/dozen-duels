@@ -1,4 +1,5 @@
 import { h, drawing } from '../../shell/dom.js';
+import { hop, dim } from '../../shell/finish.js';
 import { T } from '../../text.js';
 import { SIZE, LINE_COUNT, countPoints } from './rules.js';
 
@@ -44,7 +45,7 @@ export function mount(root, { onMove }) {
       const y = at(Math.floor(i / SIZE));
       const gold = view.treasures?.includes(i) ? coin(x + STEP / 2, y + STEP / 2, !!owner) : '';
       if (!owner) return gold;
-      return `<rect x="${x}" y="${y}" width="${STEP}" height="${STEP}" class="box ${owner}"/>${boxMark(owner, x + STEP / 2, y + STEP / 2)}${gold}`;
+      return `<g class="taken ${owner}"><rect x="${x}" y="${y}" width="${STEP}" height="${STEP}" class="box ${owner}"/>${boxMark(owner, x + STEP / 2, y + STEP / 2)}${gold}</g>`;
     }).join('');
     board.replaceChildren(drawing(`<svg viewBox="0 0 100 100" fill="none">${boxes}${lines}${DOTS}</svg>`));
     board.firstChild.removeAttribute('aria-hidden');
@@ -82,6 +83,10 @@ export function mount(root, { onMove }) {
       if (!canAct || view.lines[aimed]) aimed = null;
       score.textContent = text[view.mode ? 'points' : 'score'](countPoints(view, 'host'), countPoints(view, 'guest'));
       draw();
+    },
+    finish(winner) {
+      dim([...board.querySelectorAll(`.taken:not(.${winner})`)]);
+      return hop([...board.querySelectorAll(`.taken.${winner}`)], 80);
     },
     destroy() { root.replaceChildren(); },
   };

@@ -100,6 +100,11 @@ const SOUNDS = {
   load: () => { wood(480, 0.1); wood(640, 0.07, 0.07); },
   go: () => [587, 880].forEach((freq, i) => chime(freq, 0.18, i * 0.09)),
   turn: () => { wood(392, 0.18, 0.25); wood(523, 0.18, 0.36); },
+  // For the finish of a game, in time with finish.js.
+  cheer: () => [523, 659, 784, 1047].forEach((freq, i) => chime(freq, 0.15, i * 0.16)),
+  sweep: () => [0, 0.09, 0.18, 0.27, 0.36].forEach((at, i) => { wood(300 - i * 28, 0.24, at); noise(1500, { at: at + 0.18, to: 500, q: 0.7, gain: 0.07, attack: 0.03, decay: 0.16 }); }),
+  cascade: () => Array.from({ length: 9 }, (_, i) => i).forEach((i) => wood(360 + i * 34, 0.2, i * 0.09)),
+  sink: () => { noise(420, { to: 130, q: 0.7, gain: 0.3, attack: 0.25, decay: 0.95 }); [0.3, 0.55, 0.75, 1].forEach((at, i) => tone(210 + i * 45, { at, to: 420 + i * 60, gain: 0.09, attack: 0.02, decay: 0.1 })); },
   win: () => [392, 494, 587, 784, 587, 784].forEach((freq, i) => chime(freq, 0.2, [0, 0.12, 0.24, 0.36, 0.52, 0.64][i])),
   lose: () => [392, 349, 311, 262].forEach((freq, i) => tone(freq, { to: freq * 0.97, at: i * 0.18, type: 'triangle', gain: 0.17, attack: 0.02, decay: 0.32 })),
   draw: () => [392, 392].forEach((freq, i) => chime(freq, 0.18, i * 0.2)),
@@ -121,8 +126,8 @@ document.addEventListener('visibilitychange', () => {
 
 // ---- music. Called whenever the screen or a setting changes; asking for what
 // is already playing does nothing.
-export function playMusic(name, lively = false) {
-  wantedTrack = { name, lively };
+export function playMusic(name, lively = false, tense = false) {
+  wantedTrack = { name, lively, tense };
   updateMusic();
 }
 
@@ -130,5 +135,5 @@ function updateMusic() {
   const { muted, music: volume } = getSettings();
   if (!music) return; // nothing until the first tap
   if (muted || !volume || document.hidden) music.stop();
-  else if (wantedTrack) music.play(wantedTrack.name, wantedTrack.lively, volume / 100);
+  else if (wantedTrack) music.play(wantedTrack.name, wantedTrack.lively, volume / 100, wantedTrack.tense);
 }

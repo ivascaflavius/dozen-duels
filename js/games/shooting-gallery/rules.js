@@ -154,3 +154,6 @@ export function soundFor(s, { type, id }) {
   if (id === MISS) return 'shot';
   return { duck: 'quack', star: 'star' }[listFor(s, s.run)[id].kind] || 'ping';
 }
+
+// Whether it's nearly over, going only by what both players can see.
+export const isTense = (s) => !isOver(s) && Math.min(s.rounds.host.length, s.rounds.guest.length) === ROUNDS - 1;

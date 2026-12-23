@@ -1,6 +1,7 @@
 import { h } from '../../shell/dom.js';
 import { disc3d, king3d } from '../../shell/icons.js';
 import { movePiece, cellAt } from '../../shell/touch.js';
+import { hop, sweep } from '../../shell/finish.js';
 import { T } from '../../text.js';
 import { SIZE, ownerOf, isKing, movesFor, taken } from './rules.js';
 
@@ -69,11 +70,22 @@ export function mount(root, { onMove }) {
         }
       });
       if (moved) dragged = false;
+      // The last piece taken waits to be swept away.
+      if (moved && view.winner && view.last.taken !== null) squares[cellOf(view.last.taken)].append(disc3d(ownerOf(view.board[view.last.to]) === 'host' ? 'guest' : 'host'));
       // In the middle of a chain there's only one piece to move.
       input.select(canAct && view.chain !== null ? view.chain : null);
       mark();
       const forced = moves.length > 0 && taken(moves[0]) !== null;
       hint.textContent = !forced ? (view.mode === 'giveaway' && !view.winner ? text.giveaway : '') : view.chain !== null ? text.again : text.must;
+    },
+    // The loser's pieces go, or in Giveaway the last ones given away.
+    finish(winner) {
+      const men = (seat) => squares.filter((_, index) => ownerOf(view.board[cellOf(index)]) === seat).map((el) => el.firstChild);
+      const { taken: victim } = view.last;
+      const gone = victim === null ? [] : [squares[cellOf(victim)].firstChild];
+      const loser = winner === 'host' ? 'guest' : 'host';
+      if (view.mode === 'giveaway') return Math.max(sweep([...gone, ...men(winner)]), 600);
+      return Math.max(sweep([...gone, ...men(loser)]), hop(men(winner), 90));
     },
     destroy() { root.replaceChildren(); },
   };

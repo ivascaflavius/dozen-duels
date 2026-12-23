@@ -4,6 +4,7 @@
 import { h, piece, drawing } from '../../shell/dom.js';
 import { labeled } from '../../shell/icons.js';
 import { createCanvas, clamp } from '../../shell/canvas.js';
+import { countUp } from '../../shell/finish.js';
 import { T } from '../../text.js';
 import { KINDS, COUNTDOWN_MS, RUN_MS, SHOTS, ROUNDS, MISS, listFor, placeOf, result, runsOn, other } from './rules.js';
 import { SCALE, REACH, makeStamps, stampAt, drawStall, drawLabel } from './drawing.js';
@@ -216,7 +217,7 @@ export function mount(root, { onMove, playSound, settings }) {
       if (turn === seat) lines.push(h('p', { class: `gallery-next ${seat}` }, piece(seat), text.turn(info.names[seat])), h('button', { class: 'btn primary', type: 'button', disabled: !info.canAct, onclick: () => { if (info.canAct) onMove({ type: 'start', at: Date.now() }); } }, labeled('play', text.start)));
       else lines.push(h('p', {}, text.waiting(info.names[turn])));
     }
-    if (over) lines.push(h('p', { class: 'versus' }, piece('host'), String(view.scores.host), h('span', {}, '–'), String(view.scores.guest), piece('guest')));
+    if (over) lines.push(h('p', { class: 'versus' }, piece('host'), h('b', { class: 'host' }, String(view.scores.host)), h('span', {}, '–'), h('b', { class: 'guest' }, String(view.scores.guest)), piece('guest')));
     cover.replaceChildren(...lines);
     cover.className = `gallery-cover${lines.length ? '' : ' off'}${latest ? ' late' : ''}`;
   }
@@ -260,6 +261,11 @@ export function mount(root, { onMove, playSound, settings }) {
       }
       write();
       surface.wake();
+    },
+    // Both totals race up over the stall.
+    finish(winner) {
+      const numbers = ['host', 'guest'].map((seat) => cover.querySelector(`.versus b.${seat}`));
+      return numbers[0] ? countUp(numbers, cover.querySelector(`.versus b.${winner}`)) : 0;
     },
     // Out of time to begin: the round starts by itself.
     lateMove: () => ({ type: 'start', at: Date.now() }),

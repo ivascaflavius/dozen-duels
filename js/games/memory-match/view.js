@@ -1,5 +1,6 @@
 import { h } from '../../shell/dom.js';
 import { reducedMotion } from '../../shell/canvas.js';
+import { hop, dim } from '../../shell/finish.js';
 import { T } from '../../text.js';
 import { CARDS, countPairs } from './rules.js';
 
@@ -72,6 +73,11 @@ export function mount(root, { onMove }) {
         if (!first && last && !last.matched) looking = setTimeout(() => { looking = null; if (last.swapped) swap(last.cards); else draw(); }, LOOK_MS);
       }
       draw();
+    },
+    finish(winner) {
+      const theirs = (isTheirs) => cards.filter((_, card) => (view.owners[card] === winner) === isTheirs);
+      dim(theirs(false));
+      return hop(theirs(true), 70);
     },
     destroy() { clearTimeout(looking); root.replaceChildren(); },
   };

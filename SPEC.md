@@ -68,9 +68,14 @@ The computer bans and chooses at random from what's allowed. It never skips its 
 
 ### 3.3 Who goes first
 
-- A coin toss decides who starts the first game, then it alternates from game to game.
-- **The final game of a series is the exception:** a single Rock Paper Scissors throw decides who starts (see 3.6). It's worth double, and in a series with an odd number of games the player who started the first would otherwise start the last as well.
-- A rematch of a single game swaps the starter.
+- **Most games alternate.** Whoever started the first game of a series also starts the third, the fifth and so on; the other player starts the rest.
+- **A single Rock Paper Scissors throw** (see 3.6) decides instead for:
+  - the first game of a match, single games included
+  - the final of a series, which is worth double
+  - every Four in a Row, where starting is a real advantage: a perfect starter always wins
+- The winner of a throw starts, **except in Pig, where they go second.** There the second player knows the score to beat. In 3,000 simulated games they won 62% between Normal computers and 54% between Hard ones.
+- A rematch swaps who started the first game, with no throw for it. Choosing another game after a single one is a new match, with a new throw.
+- On one phone, and in the daily challenge, a coin toss replaces every one of these throws. In the daily challenge it falls the same way for everyone.
 
 ### 3.4 Time limits
 
@@ -95,7 +100,7 @@ It plays as a face-off: both fists shake three times, open together, and the win
 | Used for | Format | On the same phone |
 |---|---|---|
 | Who starts the third round of Tic-Tac-Toe | One throw | Coin toss instead |
-| Who starts the final game of a series | One throw | Coin toss instead |
+| Who starts the first game, the final, and any Four in a Row | One throw | Coin toss instead |
 | A match that ends level on points | First to 2 | Played in full, passing the phone with choices covered |
 
 It isn't used to settle drawn games, which score 1 point each. Darts and Pig have their own ways to break a tie.
@@ -290,6 +295,8 @@ js/
     navigation.js    the back button
     phone.js         keeping the screen awake, preventing accidents
     throw.js         Rock Paper Scissors, for the shell and for games (pure)
+    highlights.js    what a match is remembered for
+    finish.js        the moves pieces make when a game is won
     timer.js  save.js  rng.js  qr.js  dom.js
   games/
     index.js         the list of all games
@@ -327,9 +334,10 @@ export default {
 
   computerPause,             // optional; milliseconds before the computer moves
   soundFor(state, event),    // which sound a move makes
+  isTense(state),            // true when it's nearly over, from what both players can see
 
   // Screen
-  mount(root, { onMove, playSound, settings }),   // -> { update(view, { canAct, names, ... }), destroy() }
+  mount(root, { onMove, playSound, settings }),   // -> { update(view, { canAct, names, ... }), destroy(), finish?(winner) -> ms }
 };
 ```
 
@@ -438,6 +446,9 @@ All 12 games feel like pieces from the same box: warm wood boards, chunky painte
 - **Motion:** pieces slide, drop and flip with a little weight. Most animations last under 400 ms and never hold up the next move. With reduced motion on, they become simple fades.
 - Every button and choice has a small icon beside its words, never instead of them. They're drawn in `icons.js` in the color of the text.
 - **Results:** a gold trophy with confetti for a win, a silver medal for a loss, two gold medals for a draw. A player's X or O never stands for a result, because a red X over good news reads as a mistake. On a shared phone somebody always wins, so it's always the trophy.
+- **Finishes:** a won game ends with a moment of its own on the board: the winning line hops piece by piece, the loser's pieces are swept off, the last ship goes down, the totals race up. It takes one to two seconds and a tap skips it. Draws and forfeits go straight to the result. With reduced motion everything only fades.
+- **Tension:** when a game is nearly over the board's edge glows and the music thins out to a heartbeat. It reacts only to what both players can see, such as the last round, one ship left or one tile in hand. It never gives away a threat: three in a row in Four in a Row changes nothing.
+- **Highlights:** the result of a match shows up to three things worth remembering, such as the best throw, a comeback or a very quick win, each from a different game. A single game shows up to two. They're found by replaying each finished game's log, and carried along with the match.
 - **Frames:** every board has the same beveled, grained wooden frame, with its surface set a little deeper. A new game should reuse it.
 - Darts looks like a painted board, and Shooting Gallery like a wooden fairground stall. Sea Battle is a pegboard with carved boats, drawn in its `ships.js`: a small white peg is a miss, a big red one a hit.
 

@@ -1,6 +1,7 @@
 import { h, drawing } from '../../shell/dom.js';
 import { disc3d } from '../../shell/icons.js';
 import { movePiece } from '../../shell/touch.js';
+import { hop, sweep } from '../../shell/finish.js';
 import { T } from '../../text.js';
 import { movesFor, pointsOf, inMill, canFly } from './rules.js';
 
@@ -115,6 +116,10 @@ export function mount(root, { onMove }) {
       input.select(null);
       mark();
       hint.textContent = message(names);
+    },
+    finish(winner) {
+      const discs = (seat) => pointsOf(view.board, seat).map((p) => points[p].firstChild);
+      return Math.max(sweep(discs(winner === 'host' ? 'guest' : 'host')), hop(discs(winner), 90));
     },
     destroy() { root.replaceChildren(); },
   };

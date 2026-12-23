@@ -70,3 +70,10 @@ export function result(s) {
 export const viewFor = (s, seat) => ({ ...s, seat });
 export const timeoutMove = (s, seat, random) => pickOne(legalMoves(s, seat), random);
 export const soundFor = (s) => (s.closed ? 'capture' : 'place');
+
+// Whether it's nearly over, going only by what both players can see.
+export function isTense(s) {
+  const total = s.boxes.reduce((sum, _, box) => sum + worthOf(s.treasures, box), 0);
+  const short = Math.floor(total / 2) + 1 - Math.max(...SEATS.map((seat) => countPoints(s, seat))); // of a sure win
+  return !isOver(s) && short > 0 && short <= 2;
+}

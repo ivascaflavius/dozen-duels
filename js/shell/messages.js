@@ -3,6 +3,7 @@
 // returns a clean copy or null. Nothing else may be trusted.
 
 import { FORMATS, PLAYLIST_MIN, PLAYLIST_MAX } from './series.js';
+import { NOTE_KINDS, NOTES_MAX } from './highlights.js';
 import { isListed, stylesOf } from '../games/index.js';
 
 export const NAME_LENGTH = 16;
@@ -47,6 +48,13 @@ function parseHistory(v, noChooser) {
   return ok ? v.map(({ gameId, winner, chooser }) => ({ gameId, winner, chooser })) : null;
 }
 
+// Only for show, so anything odd is simply dropped.
+function cleanNotes(v) {
+  if (!Array.isArray(v)) return null;
+  return v.slice(0, NOTES_MAX).filter((x) => isObject(x) && isListed(x.gameId) && NOTE_KINDS.includes(x.kind) && SEATS.includes(x.seat) && [x.n, x.m, x.weight].every(isCount))
+    .map(({ gameId, kind, seat, n, m, weight }) => ({ gameId, kind, seat, n, m, weight }));
+}
+
 export const cleanPlaylist = (v) => (Array.isArray(v) && v.length >= PLAYLIST_MIN && v.length <= PLAYLIST_MAX && v.every(isListed) ? [...v] : null);
 // { mode } for one game, { modes: { gameId: mode } } for a playlist.
 function cleanOptions(v) {
@@ -65,7 +73,7 @@ export function parseSnapshot(v) {
   const playlist = isPlaylist ? cleanPlaylist(v.playlist) : null;
   if (isPlaylist && !playlist) return null;
   if (!Array.isArray(v.bans) || v.bans.length > 2 || !v.bans.every(isListed)) return null;
-  if (!history || !Object.hasOwn(FORMATS, v.format) || !KINDS.includes(v.kind) || !SEATS.includes(v.firstStarter)) return null;
+  if (!history || !Object.hasOwn(FORMATS, v.format) || !KINDS.includes(v.kind)) return null;
   if (v.format !== 'single' && !isPlaylist && (!SEATS.includes(v.firstChooser) || !SEATS.includes(v.chooser))) return null;
   if (!entries || !tally || !isObject(v.initial) || !isObject(v.names)) return null;
   return {
@@ -74,13 +82,14 @@ export function parseSnapshot(v) {
     format: v.format,
     kind: v.kind,
     history,
-    firstStarter: v.firstStarter,
+    firstStarter: seatOrNull(v.firstStarter),
     firstChooser: seatOrNull(v.firstChooser),
     chooser: seatOrNull(v.chooser),
     pick: isListed(v.pick) ? v.pick : null,
     bans: [...v.bans],
     playlist,
     extra: v.extra === true || null,
+    notes: cleanNotes(v.notes),
     gameId: v.gameId,
     gameNumber: v.gameNumber,
     starter: v.starter,

@@ -127,3 +127,6 @@ export function soundFor(s) {
   if (s.mode === 'countdown' && !s.scores[s.visit.seat]) return 'dartGood';
   return points >= 40 ? 'dartGood' : points ? 'dart' : 'dartMiss';
 }
+
+// Whether it's nearly over, going only by what both players can see.
+export const isTense = (s) => !s.winner && (s.mode === 'countdown' ? Math.min(s.scores.host, s.scores.guest) <= 40 : Math.min(s.thrown.host, s.thrown.guest) >= DARTS - VISIT);

@@ -1,5 +1,6 @@
 import { h } from '../../shell/dom.js';
 import { disc3d, sign } from '../../shell/icons.js';
+import { hop } from '../../shell/finish.js';
 import { T } from '../../text.js';
 import { COLS, ROWS, MOVE_LIMIT, landing, canPop } from './rules.js';
 
@@ -71,6 +72,7 @@ export function mount(root, { onMove }) {
         el.classList.toggle('won', !!view.line?.includes(i));
       });
     },
+    finish: () => hop((view.line || []).map((cell) => cells[cell].firstChild)),
     destroy() { root.replaceChildren(); },
   };
 }

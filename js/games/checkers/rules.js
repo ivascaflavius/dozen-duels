@@ -107,3 +107,6 @@ export const viewFor = (s, seat) => ({ ...s, seat });
 export const timeoutMove = (s, seat, random) => pickOne(legalMoves(s, seat), random);
 export const soundFor = (s) => (s.last.taken === null ? 'place' : 'capture');
 export { keyFor };
+
+// Whether it's nearly over, going only by what both players can see.
+export const isTense = (s) => !s.winner && SEATS.some((seat) => countMen(s.board, seat) <= 2);

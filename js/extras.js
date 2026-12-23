@@ -12,7 +12,8 @@ import { makeBackup, restoreBackup } from './shell/backup.js';
 import { changeSettings } from './shell/save.js';
 import * as Updates from './shell/updates.js';
 
-const REPOSITORY = 'https://github.com/ivascaflavius/dozen-duels';
+const PROFILE = 'https://github.com/ivascaflavius';
+const REPOSITORY = `${PROFILE}/dozen-duels`;
 const MARKS = { host: '🟩', guest: '🟥', draw: '⬜' };
 
 export function shareText(day, result, address) {
@@ -86,7 +87,7 @@ export function createExtras({ button, closeButton, go, render, openDialog, clos
     about() {
       const link = (icon, words, href) => h('a', { class: 'btn', href, target: '_blank', rel: 'noopener' }, labeled(icon, words));
       return [h('h2', {}, T.about.title), h('div', { class: 'logo-pieces' }, piece('host'), piece('guest')),
-        h('p', { class: 'big' }, T.about.author), h('p', {}, T.about.games),
+        h('p', { class: 'big' }, T.about.author), link('person', T.about.profile, PROFILE), h('p', {}, T.about.games),
         h('h3', {}, T.about.privacyTitle), h('p', {}, T.about.privacy),
         h('h3', {}, T.about.creditsTitle), h('p', {}, T.about.credits), h('p', {}, T.about.license),
         link('code', T.about.source, REPOSITORY), link('list', T.about.readLicense, `${REPOSITORY}/blob/main/LICENSE`),

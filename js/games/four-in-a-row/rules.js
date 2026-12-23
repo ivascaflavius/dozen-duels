@@ -81,3 +81,7 @@ export const result = (s) => (s.winner ? { winner: s.winner, detail: '' } : null
 export const viewFor = (s, seat) => ({ ...s, seat });
 export const timeoutMove = (s, seat, random) => pickOne(legalMoves(s, seat), random);
 export const soundFor = (s, { type }) => (type === 'pop' ? 'pop' : 'drop');
+
+// Whether it's nearly over, going only by what both players can see.
+// Never three in a row: whoever missed that shouldn't be told.
+export const isTense = (s) => !s.winner && (s.mode === 'popout' ? s.moves >= MOVE_LIMIT - 10 : s.board.filter((owner) => !owner).length <= 10);

@@ -21,7 +21,7 @@ for (const { id } of [...GAMES, ...STEPS]) await loadGame(id);
 
 const names = { host: 'You', guest: 'Computer' };
 const quiet = { onChange() {}, onTick() {}, save() {} };
-const single = (gameId, extra = {}) => Match.create({ mode: 'computer', gameId, level: 'normal', names, ...extra });
+const single = (gameId, extra = {}) => Match.create({ mode: 'computer', starter: Math.random() < 0.5 ? 'host' : 'guest', gameId, level: 'normal', names, ...extra });
 const wipe = () => { store.clear(); changeSettings({ name: '' }); };
 const KEY = 'abcdefghij0123456789abcd';
 

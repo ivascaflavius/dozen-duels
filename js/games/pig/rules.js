@@ -47,3 +47,6 @@ export const isLastChance = (s) => !s.winner && s.turn !== s.starter && s.scores
 export const viewFor = (s, seat) => ({ ...s, seat, lastChance: isLastChance(s) });
 export const timeoutMove = (s) => ({ type: s.pot ? 'bank' : 'roll' });
 export const soundFor = (s) => ({ roll: 'dice', bust: 'bust', bank: 'bank' })[s.last.type];
+
+// Whether it's nearly over, going only by what both players can see.
+export const isTense = (s) => !s.winner && Math.max(s.scores.host, s.scores.guest) >= TARGET - 10;

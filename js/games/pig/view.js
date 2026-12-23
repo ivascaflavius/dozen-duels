@@ -1,5 +1,6 @@
 import { h, piece } from '../../shell/dom.js';
 import { dieFace, labeled } from '../../shell/icons.js';
+import { hop } from '../../shell/finish.js';
 import { T } from '../../text.js';
 import { TARGET } from './rules.js';
 
@@ -50,6 +51,7 @@ export function mount(root, { onMove }) {
       bank.disabled = !canAct || !view.pot;
       bank.replaceChildren(...labeled('bank', view.pot ? text.bank(view.pot) : text.bankNone));
     },
+    finish: (winner) => hop([bars[winner].el, die, bars[winner].el], 330),
     destroy() { root.replaceChildren(); },
   };
 }

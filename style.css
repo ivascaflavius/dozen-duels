@@ -32,7 +32,8 @@
   --plank-dark: #9a6432;
   /* Light along the top edge of anything carved from wood, shade below. */
   --bevel: linear-gradient(rgb(255 240 210 / .5), transparent 3px, transparent calc(100% - 3px), rgb(60 25 0 / .28));
-  --lift: 0 8px 0 var(--wood-dark), 0 16px 24px rgb(0 0 0 / .25), inset 0 2px 0 rgb(255 240 210 / .38), inset 0 -2px 0 rgb(60 25 0 / .2);
+  --glow: 0 0 0 0 rgb(255 176 46 / 0), 0 0 0 0 rgb(255 176 46 / 0);
+  --lift: 0 8px 0 var(--wood-dark), 0 16px 24px rgb(0 0 0 / .25), inset 0 2px 0 rgb(255 240 210 / .38), inset 0 -2px 0 rgb(60 25 0 / .2), var(--glow);
   --carved: #4a240b;
   color-scheme: light;
 }
@@ -215,6 +216,14 @@ input[type='text'] {
   background-image: linear-gradient(rgb(255 255 255 / .1), transparent 30%), var(--grain);
 }
 
+/* Nearly over: the board's edge is lit. Darts draws its own. */
+.stage.tense {
+  --glow: 0 0 0 3px rgb(255 176 46 / .85), 0 0 20px 9px rgb(255 160 30 / .6);
+  --lift: 0 8px 0 var(--wood-dark), 0 16px 24px rgb(0 0 0 / .25), inset 0 2px 0 rgb(255 240 210 / .38), inset 0 -2px 0 rgb(60 25 0 / .2), var(--glow);
+}
+.stage :is(.ttt, .sea-board, .four-board, .dots, .grid-board, .morris, .tray, .domino-table) { transition: box-shadow .8s; }
+.tip, .taken { transform-box: fill-box; transform-origin: center; }
+
 /* Tic-Tac-Toe */
 .ttt-area { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
 .round { display: flex; gap: 12px; color: var(--ink-soft); }
@@ -329,6 +338,10 @@ input[type='text'] {
 .boat, .boat svg { display: block; width: 100%; height: 100%; }
 .ship .boat { pointer-events: none; filter: drop-shadow(0 2px 1px rgb(0 25 38 / .5)); transition: filter .15s, scale .15s; }
 .ship.sunk .boat { filter: grayscale(.75) brightness(.5); }
+/* The last one: its pegs fall out and rings spread as it goes down. */
+.square.hit.gone, .square.hit.gone::after { background: none; box-shadow: none; }
+.ship.sinking .boat { filter: brightness(.85); }
+.ripple { position: absolute; z-index: 1; width: 26%; aspect-ratio: 1; translate: -50% -50%; border: 3px solid rgb(255 255 255 / .8); border-radius: 50%; pointer-events: none; opacity: 0; }
 .placing .ship { cursor: grab; touch-action: none; }
 .placing .ship.held { z-index: 3; cursor: grabbing; }
 .placing .ship.held .boat { scale: 1.05; filter: drop-shadow(0 8px 6px rgb(0 0 0 / .45)); }
@@ -356,8 +369,8 @@ input[type='text'] {
 .disc { position: relative; width: 100%; height: 100%; }
 .disc svg { width: 100%; height: 100%; }
 .disc.falling { animation: fall calc(.12s + var(--rows) * .04s) cubic-bezier(.5, 0, .9, .7); }
-.four-cell.last::after, .four-cell.won::after { content: ''; position: absolute; inset: 3%; border-radius: 50%; border: 3px solid #ffe9ae; }
-.four-cell.won::after { border-width: 5px; }
+.four-cell.last::after, .four-cell.won .disc::after { content: ''; position: absolute; inset: 3%; border-radius: 50%; border: 3px solid #ffe9ae; }
+.four-cell.won .disc::after { inset: -4%; border-width: 5px; }
 
 /* Pop Out */
 .four-pops { --side: min(100%, 60dvh, 500px); width: var(--side); display: grid; grid-template-columns: repeat(7, 1fr); padding: 0 3%; margin-top: 4px; }
@@ -392,7 +405,7 @@ input[type='text'] {
 .track-bar .host { background-color: var(--host); }
 .track-bar .guest { background-color: var(--guest); }
 .track-bar .risk { opacity: .45; }
-.pig .tray { align-self: center; display: grid; place-items: center; width: min(64vw, 33dvh, 280px); aspect-ratio: 1; border-width: 12px; border-radius: 50%; box-shadow: 0 8px 0 var(--wood-dark), 0 16px 24px rgb(0 0 0 / .25); }
+.pig .tray { align-self: center; display: grid; place-items: center; width: min(64vw, 33dvh, 280px); aspect-ratio: 1; border-width: 12px; border-radius: 50%; box-shadow: 0 8px 0 var(--wood-dark), 0 16px 24px rgb(0 0 0 / .25), var(--glow); }
 .pig .tray::after { border-radius: 50%; }
 .die-spot { width: 50%; aspect-ratio: 60 / 64; filter: drop-shadow(0 8px 8px rgb(0 0 0 / .22)); }
 .die, .die svg { width: 100%; height: 100%; }
@@ -469,7 +482,7 @@ input[type='text'] {
 .backs { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 3px; }
 .backs i { width: 10px; height: 19px; border-radius: 3px; background: #fff6e4; box-shadow: 0 2px 0 #b98a57, inset 0 0 0 1px #b98a57; }
 .backs .bone { width: 20px; height: 38px; }
-.domino-table { flex: 1; min-height: 120px; display: grid; place-items: center; padding: 6px; border-radius: 18px; box-shadow: 0 6px 0 var(--wood-dark), 0 12px 18px rgb(0 0 0 / .2); margin-bottom: 6px; overflow: hidden; }
+.domino-table { flex: 1; min-height: 120px; display: grid; place-items: center; padding: 6px; border-radius: 18px; box-shadow: 0 6px 0 var(--wood-dark), 0 12px 18px rgb(0 0 0 / .2), var(--glow); margin-bottom: 6px; overflow: hidden; }
 .domino-table .drawing { width: 100%; height: 100%; min-height: 0; position: relative; }
 .domino-table svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .table-note { color: #fff; }
@@ -507,7 +520,7 @@ input[type='text'] {
 .dart-visit i { min-width: 32px; padding: 0 4px; border-radius: 7px; background: var(--paper); border-bottom: 3px solid; font-style: normal; font-weight: 800; }
 .dart-visit.host i { border-color: var(--host); }
 .dart-visit.guest i { border-color: var(--guest); }
-.gallery-stage { border-radius: 16px; overflow: hidden; box-shadow: 0 6px 0 var(--wood-dark); }
+.gallery-stage { border-radius: 16px; overflow: hidden; box-shadow: 0 6px 0 var(--wood-dark), var(--glow); }
 .gallery-time { text-align: center; line-height: 1.1; }
 .gallery-time small { display: block; }
 .touch-score b.bump { animation: bump .35s; }
@@ -622,6 +635,9 @@ input[type='text'] {
 .summary li { display: flex; align-items: center; gap: 10px; text-align: left; font-size: .95rem; }
 .summary .game-icon { width: 30px; height: 30px; border-radius: 8px; background: var(--wood); padding: 2px; }
 .summary span:nth-child(2) { flex: 1; }
+.highlights { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border-radius: 14px; background: var(--paper); }
+.highlights h3 { font-size: .95rem; text-align: left; }
+.highlights .sign { flex: none; width: 24px; height: 24px; margin: 0 3px; }
 .friend { display: flex; align-items: center; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
 .friend .btn { min-height: 44px; }
 input[type='range'] { width: 100%; height: 44px; accent-color: var(--go); }

@@ -111,3 +111,6 @@ export function viewFor(s, seat) {
 
 export const timeoutMove = (s, seat, random) => pickOne(legalMoves(s, seat), random);
 export const soundFor = (s, event) => (event.type === 'draw' ? 'flip' : 'place');
+
+// Whether it's nearly over, going only by what both players can see.
+export const isTense = (s) => !s.winner && SEATS.some((seat) => s.hands[seat].length === 1);

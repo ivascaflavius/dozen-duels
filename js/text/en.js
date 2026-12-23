@@ -96,13 +96,14 @@ export const en = {
 
   about: {
     title: 'About',
-    author: 'An idea by Flavius Ivasca, expanded and built using AI.',
+    author: 'An idea by Flavius Ivașca, expanded and built using AI.',
     games: 'Twelve quick games for two, made to feel like one wooden toy box.',
     privacyTitle: 'Privacy',
     privacy: 'Names, settings, records and matches stay on your phone. Playing online connects the two phones directly, so the other player, and the services that help you find each other, can see your internet address.',
     creditsTitle: 'Credits and license',
     credits: 'Online play uses Trystero by Dan Motzenbecker, under the MIT license.',
     license: 'Dozen Duels is free to use, copy and change, also under the MIT license.',
+    profile: 'Flavius on GitHub',
     source: 'Source code',
     readLicense: 'Read the license',
     version: (v) => `Version ${v}`,
@@ -273,7 +274,8 @@ export const en = {
     youChoose: 'You choose the next game',
     chooses: (name) => `${name} chooses the next game`,
     ban: 'Ban a game',
-    starter: 'Who starts the final?',
+    starter: 'Who starts?',
+    finalStarter: 'Who starts the final?',
     decider: 'Tiebreaker',
     points: (n) => (n === 1 ? '+1 point' : `+${n} points`),
     each: (n) => (n === 1 ? '+1 point each' : `+${n} points each`),
@@ -313,7 +315,10 @@ export const en = {
   },
 
   throw: {
-    starter: 'Rock, paper, scissors: who starts the final?',
+    prize: {
+      start: (game) => `Rock, paper, scissors for ${game}: the winner starts.`,
+      second: (game) => `Rock, paper, scissors for ${game}: the winner goes second, which is better here.`,
+    },
     decider: 'Rock, paper, scissors: first to two wins the match.',
     pick: 'Pick in secret. You’ll both show at once.',
     level: 'It’s a draw!',
@@ -326,6 +331,10 @@ export const en = {
     beats: { rock: 'Rock breaks Scissors.', paper: 'Paper wraps Rock.', scissors: 'Scissors cut Paper.' },
     picked: 'Waiting for the other pick…',
     won: (name) => (name === 'You' ? 'You win it.' : `${name} wins it.`),
+    wonTo: {
+      start: (name) => (name === 'You' ? 'You win and start.' : `${name} wins and starts.`),
+      second: (name) => (name === 'You' ? 'You win and go second.' : `${name} wins and goes second.`),
+    },
     picks: { rock: 'Rock', paper: 'Paper', scissors: 'Scissors' },
   },
 
@@ -380,6 +389,33 @@ export const en = {
     asked: 'Asked. Waiting for the host…',
     wantsRematch: (name) => `${name} wants a rematch.`,
     left: (name) => `${name} has left.`,
+  },
+
+  // What was worth remembering. The player's name stands beside each.
+  highlights: {
+    title: 'Highlights',
+    every: (n) => `Won all ${n} games`,
+    match: (n) => `Came back from ${n} points down`,
+    comeback: (n) => `Came back from ${n} behind`,
+    close: (n) => `Won by only ${n}`,
+    rounds: 'Won both rounds',
+    quick: (n) => `Won in ${n} moves`,
+    boxes: (n) => `${n} boxes in one turn`,
+    pairs: (n) => `${n} pairs in a row`,
+    flips: (n) => `Turned ${n} discs at once`,
+    jumps: (n) => `${n} captures in one turn`,
+    pieces: 'Never lost a piece',
+    bank: (n) => `${n} points in one turn`,
+    bust: (n) => `Lost ${n} points to a 1`,
+    drew: (n) => `Drew ${n} tiles at once`,
+    salvo: (n) => `${n} hits in one salvo`,
+    hits: (n) => `${n} hits in a row`,
+    shots: (n) => `Sank the fleet in ${n} shots`,
+    ships: 'Never lost a ship',
+    dart: (hit) => `Best throw: ${hit}`,
+    checkout: (n) => `Finished exactly, from ${n}`,
+    round: (n) => `${n} points in one round`,
+    ducks: (n) => `Shot ${n} ducks`,
   },
 
   settings: {

@@ -14,7 +14,7 @@ await loadGame('tic-tac-toe');
 await loadGame('sea-battle');
 const callbacks = { onChange() {}, onTick() {}, save() {} };
 const session = (mode, gameId, extra = {}) => new Session({
-  match: Match.create({ mode, gameId, level: 'easy', names: { host: 'A', guest: 'B' } }), ...extra,
+  match: Match.create({ mode, starter: Math.random() < 0.5 ? 'host' : 'guest', gameId, level: 'easy', names: { host: 'A', guest: 'B' } }), ...extra,
 }, callbacks);
 
 test('against the computer, it plays by itself and stops while paused', (t) => {
@@ -71,7 +71,7 @@ test('the turn timer plays for you, and holds while paused', (t) => {
 
 test('quick help holds the game, the computer and the cover until it is read', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] });
-  const s = new Session({ match: Match.create({ mode: 'computer', gameId: 'sea-battle', level: 'easy', names: { host: 'A', guest: 'B' } }) }, { ...callbacks, needsHelp: (id) => id === 'sea-battle' });
+  const s = new Session({ match: Match.create({ mode: 'computer', starter: 'host', gameId: 'sea-battle', level: 'easy', names: { host: 'A', guest: 'B' } }) }, { ...callbacks, needsHelp: (id) => id === 'sea-battle' });
   s.update();
   t.mock.timers.tick(60000);
   assert.deepEqual([s.reading, s.canAct(), s.match.log.entries.length], [true, false, 0]);

@@ -105,3 +105,6 @@ export function computerWait(view) {
 
 export const timeoutMove = (s, seat, random) => pickOne(legalMoves(s, seat), random);
 export const soundFor = (s, event) => (event.type === 'throw' ? 'tap' : 'place');
+
+// Whether it's nearly over, going only by what both players can see.
+export const isTense = (s) => s.phase !== 'done' && s.round === ROUNDS;

@@ -18,6 +18,7 @@ const SEATS = ['host', 'guest'];
 //   throw:   one player's view of it        last: { picks, winner } or null
 //   key:     changes with every finished throw, which is what plays the reveal
 //   over:    nothing left to throw, so the result stays on screen
+//   won:     (name) => what winning means, if not just that
 //   covered: never show a pick before the reveal, on a shared phone
 export function createThrowPanel({ onPick, playSound, onDone = () => {} }) {
   let now = null;
@@ -53,7 +54,7 @@ export function createThrowPanel({ onPick, playSound, onDone = () => {} }) {
       sides[seat].el.classList.toggle('lost', !!winner && winner !== seat);
     });
     setState(winner ? 'open' : 'open level');
-    verdict.replaceChildren(h('b', {}, winner ? T.throw.won(now.names[winner]) : T.throw.level), ' ', winner ? T.throw.beats[picks[winner]] : T.throw.both(T.throw.picks[picks.host]));
+    verdict.replaceChildren(h('b', {}, winner ? (now.won || T.throw.won)(now.names[winner]) : T.throw.level), ' ', winner ? T.throw.beats[picks[winner]] : T.throw.both(T.throw.picks[picks.host]));
   }
 
   function play(last) {

@@ -3,9 +3,10 @@
 
 import { h, piece } from '../../shell/dom.js';
 import { createCanvas, capture, reducedMotion, clamp, mix } from '../../shell/canvas.js';
+import { hop } from '../../shell/finish.js';
 import { T } from '../../text.js';
 import { DARTS, VISIT, TURNS, scoreAt, dartAt, isExtra } from './rules.js';
-import { DART, COLORS, drawBoard, drawDart, drawGauge, drawArrow, drawSight, drawPopup } from './drawing.js';
+import { DART, COLORS, drawBoard, drawGlow, drawCheer, drawDart, drawGauge, drawArrow, drawSight, drawPopup } from './drawing.js';
 
 const text = T.darts;
 // Power is speed in screen heights a second. `ideal` lands level with the aim.
@@ -16,6 +17,7 @@ const STUCK = 0.72; // and in the board
 const GRIP = 62; // gap between the finger and the end of the dart
 const AIM_GAIN = 1.5; // the sight moves this much more than the finger
 const POPUP_MS = 1100;
+const CHEER_MS = 1200;
 const NUDGE = 0.06; // one press of an arrow key
 
 const quality = (power) => (Math.abs(power - POWER.ideal) <= POWER.good ? 'good' : power < POWER.ideal ? 'soft' : 'hard');
@@ -43,6 +45,8 @@ export function mount(root, { onMove }) {
   let readyAt = 0;
   let lean = 0;
   let keyAim = null; // for a keyboard
+  let tense = false;
+  let won = 0; // when the game was won, for the rings of light
 
   const totals = { host: h('b'), guest: h('b') };
   const middle = h('div', { class: 'dart-round' });
@@ -208,6 +212,7 @@ export function mount(root, { onMove }) {
     const since = hit?.at ? now - hit.at : Infinity;
     g.save();
     if (!calm && since < 180) g.translate(Math.sin(since / 9) * 3 * (1 - since / 180), Math.cos(since / 11) * 3 * (1 - since / 180));
+    if (tense) drawGlow(g, cx, cy, R);
     drawBoard(g, cx, cy, R);
     for (const d of shownDarts) {
       const age = d.at ? now - d.at : Infinity;
@@ -221,6 +226,10 @@ export function mount(root, { onMove }) {
     g.restore();
 
     let moving = since < 600;
+    if (won && !calm && now - won < CHEER_MS) { // it may not have begun yet
+      drawCheer(g, cx, cy, R, Math.max(0, now - won) / CHEER_MS);
+      moving = true;
+    }
     if (hold) { drawHeld(now); moving = true; } else {
       if (released) arrow(released.tip, released, true);
       if (canAct || released) gauge(released?.power || 0);
@@ -269,6 +278,7 @@ export function mount(root, { onMove }) {
       const mine = canAct;
       canAct = info.canAct;
       names = info.names;
+      tense = !!info.tense;
       if (!canAct) { hold = null; keyAim = null; }
       const thrown = view.thrown.host + view.thrown.guest;
       const seen = before ? before.thrown.host + before.thrown.guest : null;
@@ -288,6 +298,11 @@ export function mount(root, { onMove }) {
       }
       write();
       surface.wake();
+    },
+    finish(winner) {
+      won = performance.now() + 150; // once the last dart is in
+      surface.wake();
+      return Math.max(CHEER_MS, hop([totals[winner], totals[winner]], 420));
     },
     // Out of time: it goes where it's being aimed, if it's being aimed.
     lateMove() { const aim = hold?.aim || (keyAim && keySight(performance.now())); return aim ? moveTo(aim) : null; },

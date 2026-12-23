@@ -96,7 +96,7 @@ Pushing to `main` runs the tests and publishes to GitHub Pages if they pass. In 
 
 ## Credits
 
-An idea by Flavius Ivasca, expanded and built using AI.
+An idea by [Flavius Ivașca](https://github.com/ivascaflavius), expanded and built using AI.
 
 Online play uses [Trystero](https://github.com/dmotz/trystero) by Dan Motzenbecker, under the MIT license.
 

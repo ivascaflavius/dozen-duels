@@ -1,5 +1,6 @@
 import { h } from '../../shell/dom.js';
 import { labeled } from '../../shell/icons.js';
+import { reducedMotion } from '../../shell/canvas.js';
 import { T } from '../../text.js';
 import { boat } from './ships.js';
 import { SIZE, FLEET, shipCells, fleetCells, randomLayout } from './rules.js';
@@ -48,6 +49,7 @@ export function mount(root, { onMove }) {
       }
       screen.update(view, info);
     },
+    finish: (winner) => screen?.finish?.(winner) || 0,
     destroy() { screen?.stop?.(); root.replaceChildren(); },
   };
 }
@@ -151,8 +153,28 @@ function sea(className, onFire) {
     grid.addEventListener('pointercancel', () => aim(null));
   }
 
+  // The ship on this square goes down, stern last.
+  function sink(cell, delay) {
+    const el = [...ships.children].find((ship) => ship.cells?.includes(cell));
+    if (!el) return 0;
+    const timing = { duration: 1300, delay, easing: 'ease-in', fill: 'forwards' };
+    if (reducedMotion()) { el.animate([{ opacity: 1 }, { opacity: 0.2 }], timing); return delay + timing.duration; }
+    el.classList.add('sinking');
+    el.cells.forEach((c) => cells[c].classList.add('gone'));
+    el.animate([{ transform: 'none', opacity: 1 }, { transform: 'rotate(10deg) translateY(4%)', opacity: 1, offset: 0.3 }, { transform: 'rotate(-16deg) translateY(16%) scale(.86)', opacity: 0.85, offset: 0.65 }, { transform: 'rotate(-26deg) translateY(35%) scale(.5)', opacity: 0 }], timing);
+    const x = el.offsetLeft + el.offsetWidth / 2;
+    const y = el.offsetTop + el.offsetHeight / 2;
+    [0.35, 0.55, 0.75].forEach((from) => {
+      const ring = h('i', { class: 'ripple', style: `left:${x}px;top:${y}px` });
+      grid.append(ring);
+      ring.animate([{ transform: 'scale(.3)', opacity: 0.9 }, { transform: 'scale(2.2)', opacity: 0 }], { duration: 800, delay: delay + from * timing.duration, easing: 'ease-out' });
+    });
+    return delay + timing.duration + 200;
+  }
+
   return {
     grid,
+    sink,
     draw({ shots, sunk, ships: known }, { playable = false, last = [], marked = [] } = {}) {
       open = playable;
       grid.classList.toggle('open', playable);
@@ -168,6 +190,7 @@ function sea(className, onFire) {
       ships.replaceChildren(...(known || sunk).map((ship) => {
         const el = h('span', { class: `ship${sunk.some((s) => s[0] === ship[0]) ? ' sunk' : ''}` });
         positionShip(el, shipShape(ship), ship.length);
+        el.cells = ship;
         return el;
       }));
     },
@@ -250,7 +273,8 @@ function shooting(area, onMove) {
     theirPegs.draw(reply ? landed(reply, view.mine) : [], reply ? text.theirSalvo(reply.hits, reply.sunk) : '', last === reply);
 
     const key = last ? `${last.seat} ${last.cells}` : '';
-    if (seen !== undefined && key !== seen && last === ours) {
+    // The last salvo of all has a sinking ship to show instead.
+    if (seen !== undefined && key !== seen && last === ours && !view.winner) {
       const { hits, sunk, cells } = ours;
       tally.replaceChildren(h('span', { class: hits ? '' : 'missed', style: `--shots:${cells.length}` },
         h('b', {}, text.salvo(hits, [])), sunk.length > 0 && h('small', {}, text.shipsSunk(sunk.length))));
@@ -276,6 +300,14 @@ function shooting(area, onMove) {
     kind: 'shoot',
     update(view, info) { latest = { view, info }; draw(); },
     stop: hold,
+    // The last ship sinks, in whichever sea it was.
+    finish(winner) {
+      const { last } = latest.view;
+      const { shots, sunk } = latest.view[winner === latest.view.seat ? 'theirs' : 'mine'];
+      const hits = shots.filter(({ hit }) => hit).map(({ cell }) => cell);
+      const cell = (last.cells || [last.cell]).findLast((c) => hits.includes(c) && sunk.some((ship) => ship.includes(c)));
+      return (winner === latest.view.seat ? theirs : mine).sink(cell, last.cells ? 400 : 0);
+    },
     // Out of time: what's marked still goes, with the rest at random.
     lateMove() {
       if (latest?.view.mode !== 'salvo' || !latest.info.canAct) return null;

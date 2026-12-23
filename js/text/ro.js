@@ -108,13 +108,14 @@ export const ro = {
 
   about: {
     title: 'Despre',
-    author: 'O idee de Flavius Ivasca, dezvoltată și construită cu ajutorul AI.',
+    author: 'O idee de Flavius Ivașca, dezvoltată și construită cu ajutorul AI.',
     games: 'Douăsprezece jocuri rapide în doi, ca dintr-o singură cutie de jucării din lemn.',
     privacyTitle: 'Confidențialitate',
     privacy: 'Numele, setările, rezultatele și meciurile rămân pe telefonul tău. Online, cele două telefoane se conectează direct, așa că celălalt jucător și serviciile care vă ajută să vă găsiți îți pot vedea adresa de internet.',
     creditsTitle: 'Mulțumiri și licență',
     credits: 'Jocul online folosește Trystero, de Dan Motzenbecker, sub licența MIT.',
     license: 'Dozen Duels poate fi folosit, copiat și modificat liber, tot sub licența MIT.',
+    profile: 'Flavius pe GitHub',
     source: 'Codul sursă',
     readLicense: 'Citește licența',
     version: (v) => `Versiunea ${v}`,
@@ -285,7 +286,8 @@ export const ro = {
     youChoose: 'Alege următorul joc',
     chooses: (name) => `${name} alege următorul joc`,
     ban: 'Interzice un joc',
-    starter: 'Cine începe finala?',
+    starter: 'Cine începe?',
+    finalStarter: 'Cine începe finala?',
     decider: 'Departajare',
     points: (n) => `+${points(n)}`,
     each: (n) => `+${points(n)} fiecare`,
@@ -325,7 +327,10 @@ export const ro = {
   },
 
   throw: {
-    starter: 'Piatră, hârtie, foarfecă: cine începe finala?',
+    prize: {
+      start: (game) => `Piatră, hârtie, foarfecă pentru ${game}: cine câștigă începe.`,
+      second: (game) => `Piatră, hârtie, foarfecă pentru ${game}: cine pierde începe, fiindcă aici e mai bine să nu începi.`,
+    },
     decider: 'Piatră, hârtie, foarfecă: primul la două câștigă meciul.',
     pick: 'Alegeți în secret. Se arată deodată.',
     level: 'Egal!',
@@ -338,6 +343,10 @@ export const ro = {
     beats: { rock: 'Piatra strică foarfeca.', paper: 'Hârtia învelește piatra.', scissors: 'Foarfeca taie hârtia.' },
     picked: 'Așteptăm și cealaltă alegere…',
     won: (name) => who(name, 'Ai câștigat.', `Câștigă ${name}.`),
+    wonTo: {
+      start: (name) => who(name, 'Ai câștigat și începi.', `Câștigă ${name} și începe.`),
+      second: (name) => who(name, 'Ai câștigat, deci nu începi.', `Câștigă ${name}, deci nu începe.`),
+    },
     picks: { rock: 'Piatră', paper: 'Hârtie', scissors: 'Foarfecă' },
   },
 
@@ -392,6 +401,34 @@ export const ro = {
     asked: 'Ai cerut revanșa. Așteptăm răspunsul…',
     wantsRematch: (name) => `${name} vrea revanșa.`,
     left: (name) => `${name} a ieșit.`,
+  },
+
+  // What was worth remembering. The player's name stands beside each, so
+  // these have no verbs that would change with it.
+  highlights: {
+    title: 'Momentele meciului',
+    every: (n) => `Victorie în toate cele ${count(n, '', 'jocuri')}`,
+    match: (n) => `Revenire de la ${count(n, 'un punct', 'puncte')} în urmă`,
+    comeback: (n) => `Revenire de la −${n}`,
+    close: (n) => `Victorie la limită, diferență de ${n}`,
+    rounds: 'Ambele runde câștigate',
+    quick: (n) => `Victorie în ${count(n, 'o mutare', 'mutări')}`,
+    boxes: (n) => `${count(n, 'Un pătrat', 'pătrate')} într-o tură`,
+    pairs: (n) => `${count(n, 'O pereche', 'perechi')} la rând`,
+    flips: (n) => `${count(n, 'Un disc întors', 'discuri întoarse')} deodată`,
+    jumps: (n) => `${count(n, 'O captură', 'capturi')} într-o tură`,
+    pieces: 'Nicio piesă pierdută',
+    bank: (n) => `${points(n)} într-o tură`,
+    bust: (n) => `${points(n)} pierdute la un 1`,
+    drew: (n) => `${count(n, 'O piesă trasă', 'piese trase')} deodată`,
+    salvo: (n) => `${count(n, 'O lovitură', 'lovituri')} într-o salvă`,
+    hits: (n) => `${count(n, 'O lovitură', 'lovituri')} la rând`,
+    shots: (n) => `Flotă scufundată din ${count(n, 'un foc', 'focuri')}`,
+    ships: 'Nicio navă pierdută',
+    dart: (hit) => `Cea mai bună aruncare: ${hit}`,
+    checkout: (n) => `Final exact, de la ${n}`,
+    round: (n) => `${points(n)} într-o rundă`,
+    ducks: (n) => `${count(n, 'O rățușcă lovită', 'rățuște lovite')}`,
   },
 
   settings: {

@@ -20,6 +20,25 @@ export function drawBoard(g, cx, cy, R) {
   ring(r.outer, '#3f7d3a'); ring(r.bull, '#d0432f');
 }
 
+// Nearly over: a warm light around the board.
+export function drawGlow(g, cx, cy, R) {
+  const light = g.createRadialGradient(cx, cy, R * 1.15, cx, cy, R * 1.36);
+  light.addColorStop(0, 'rgba(255, 176, 46, .85)');
+  light.addColorStop(1, 'rgba(255, 176, 46, 0)');
+  g.fillStyle = light;
+  g.beginPath(); g.arc(cx, cy, R * 1.36, 0, 7); g.fill();
+}
+
+// Won: rings of light run out from the middle.
+export function drawCheer(g, cx, cy, R, p) {
+  for (let i = 0; i < 3; i++) {
+    const q = p * 1.5 - i * 0.25;
+    if (q <= 0 || q >= 1) continue;
+    g.strokeStyle = `rgba(255, 224, 138, ${1 - q})`; g.lineWidth = 7 * (1 - q) + 2;
+    g.beginPath(); g.arc(cx, cy, q * R * 1.15, 0, 7); g.stroke();
+  }
+}
+
 const FLIGHTS = { host: ['#d0432f', '#8f2617', '#ee6a53', '#a8341f'], guest: ['#2478a8', '#124a6d', '#54abdc', '#1d5a80'] };
 
 // The tip is at x, y. `squash` shortens it, as seen from behind in flight, and

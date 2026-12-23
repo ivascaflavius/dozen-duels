@@ -76,3 +76,6 @@ export function result(s) {
 export const viewFor = (s, seat) => ({ ...s, seat });
 export const timeoutMove = (s, seat, random) => pickOne(legalMoves(s, seat), random);
 export const soundFor = () => 'place';
+
+// Whether it's nearly over, going only by what both players can see.
+export const isTense = (s) => !!s.turn && s.board.filter((owner) => !owner).length <= 8;
