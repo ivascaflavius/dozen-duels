@@ -38,6 +38,7 @@ const scoreFor = (winner, seat) => (winner === 'draw' ? 0 : winner === seat ? 1 
 // The lines a match adds right now, seen from `seat`. A game someone walked
 // out of says nothing about how well it was played, so only the match counts.
 export function linesFrom(match, seat, rival, now) {
+  if (match.extra) return []; // just for fun
   const outcome = match.log.outcome();
   const end = match.finished();
   const id = `${match.id}:${match.gameNumber}`;

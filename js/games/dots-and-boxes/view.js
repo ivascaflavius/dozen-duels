@@ -1,6 +1,6 @@
 import { h, drawing } from '../../shell/dom.js';
 import { T } from '../../text.js';
-import { SIZE, LINE_COUNT, countBoxes } from './rules.js';
+import { SIZE, LINE_COUNT, countPoints } from './rules.js';
 
 const text = T.dotsAndBoxes;
 const STEP = 22;
@@ -18,6 +18,9 @@ const ENDS = Array.from({ length: LINE_COUNT }, (_, line) => {
 const boxMark = (seat, x, y) => (seat === 'host'
   ? `<path d="M${x - 4} ${y - 4}l8 8M${x + 4} ${y - 4}l-8 8" stroke="var(--host)" stroke-width="3" stroke-linecap="round"/>`
   : `<circle cx="${x}" cy="${y}" r="4.500" fill="none" stroke="var(--guest)" stroke-width="3"/>`);
+
+// A gold coin, which moves into the corner once the box is taken.
+const coin = (x, y, isTaken) => `<g class="coin" transform="translate(${isTaken ? `${x + 6.5} ${y - 6.5}) scale(.5` : `${x} ${y}`})"><circle cy=".9" r="6.200" fill="#a8741a"/><circle r="6.200" fill="#f0b93a"/><circle r="4.800" fill="none" stroke="#fff0bd" stroke-width=".8"/><text y="2.700" text-anchor="middle">3</text></g>`;
 
 const DOTS = Array.from({ length: (SIZE + 1) ** 2 }, (_, i) => `<circle cx="${at(i % (SIZE + 1))}" cy="${at(Math.floor(i / (SIZE + 1)))}" r="2.600" class="dot"/>`).join('');
 
@@ -37,10 +40,11 @@ export function mount(root, { onMove }) {
       return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${kind}" data-line="${line}" ${access}/>`;
     }).join('');
     const boxes = view.boxes.map((owner, i) => {
-      if (!owner) return '';
       const x = at(i % SIZE);
       const y = at(Math.floor(i / SIZE));
-      return `<rect x="${x}" y="${y}" width="${STEP}" height="${STEP}" class="box ${owner}"/>${boxMark(owner, x + STEP / 2, y + STEP / 2)}`;
+      const gold = view.treasures?.includes(i) ? coin(x + STEP / 2, y + STEP / 2, !!owner) : '';
+      if (!owner) return gold;
+      return `<rect x="${x}" y="${y}" width="${STEP}" height="${STEP}" class="box ${owner}"/>${boxMark(owner, x + STEP / 2, y + STEP / 2)}${gold}`;
     }).join('');
     board.replaceChildren(drawing(`<svg viewBox="0 0 100 100" fill="none">${boxes}${lines}${DOTS}</svg>`));
     board.firstChild.removeAttribute('aria-hidden');
@@ -76,7 +80,7 @@ export function mount(root, { onMove }) {
       view = next;
       canAct = info.canAct;
       if (!canAct || view.lines[aimed]) aimed = null;
-      score.textContent = text.score(countBoxes(view, 'host'), countBoxes(view, 'guest'));
+      score.textContent = text[view.mode ? 'points' : 'score'](countPoints(view, 'host'), countPoints(view, 'guest'));
       draw();
     },
     destroy() { root.replaceChildren(); },

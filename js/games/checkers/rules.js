@@ -60,18 +60,21 @@ export function play(board, seat, move) {
   return { board: next, turn: more ? seat : other(seat), chain: more ? move.to : null };
 }
 
+// Whoever can't move has lost, or in Giveaway has won.
+export const winnerWhenStuck = (mode, turn) => (mode === 'giveaway' ? turn : other(turn));
+
 const keyFor = (board, turn) => turn[0] + board.map((man) => man || '-').join('');
 
-export function createState({ starter }) {
+export function createState({ starter, options = {} }) {
   const board = Array.from({ length: SIZE * SIZE }, (_, cell) => {
     const row = rowOf(cell);
     if ((row + cell) % 2 === 0) return null;
     return row < 3 ? 'g' : row > 4 ? 'h' : null;
   });
-  return { starter, turn: starter, board, chain: null, last: null, quiet: 0, seen: [keyFor(board, starter)], winner: null };
+  return { ...(options.mode === 'giveaway' && { mode: 'giveaway' }), starter, turn: starter, board, chain: null, last: null, quiet: 0, seen: [keyFor(board, starter)], winner: null };
 }
 
-export const isValidState = (s) => !!s && SEATS.includes(s.starter) && JSON.stringify(s) === JSON.stringify(createState({ starter: s.starter }));
+export const isValidState = (s) => !!s && SEATS.includes(s.starter) && JSON.stringify(s) === JSON.stringify(createState({ starter: s.starter, options: { mode: s.mode } }));
 export const activeSeats = (s) => (s.winner ? [] : [s.turn]);
 export const legalMoves = (s, seat) => (activeSeats(s).includes(seat) ? movesFor(s.board, seat, s.chain).map((move) => ({ type: 'move', ...move })) : []);
 export const prepare = (s, seat, move) => ({ ...move, seat });
@@ -87,11 +90,19 @@ export function reduce(s, event) {
   const key = keyFor(board, turn);
   const seen = chain !== null ? [] : [...(lasting ? [] : s.seen), key];
   const stuck = !movesFor(board, turn, chain).length;
-  const drawn = quiet >= QUIET_LIMIT || seen.filter((k) => k === key).length >= 3;
-  return { ...s, board, turn, chain, quiet, seen, last: { from, to, taken: victim }, winner: stuck ? other(turn) : drawn ? 'draw' : null };
+  const over = quiet >= QUIET_LIMIT || seen.filter((k) => k === key).length >= 3;
+  return { ...s, board, turn, chain, quiet, seen, last: { from, to, taken: victim }, winner: stuck ? winnerWhenStuck(s.mode, turn) : over ? unfinished(s.mode, board) : null };
 }
 
-export const result = (s) => (s.winner ? { winner: s.winner, detail: '' } : null);
+const countMen = (board, seat) => board.filter((man) => ownerOf(man) === seat).length;
+
+// Nobody is getting anywhere. In Giveaway, whoever has fewer pieces wins.
+function unfinished(mode, board) {
+  const lead = mode === 'giveaway' ? countMen(board, 'guest') - countMen(board, 'host') : 0;
+  return lead > 0 ? 'host' : lead < 0 ? 'guest' : 'draw';
+}
+
+export const result = (s) => (s.winner ? { winner: s.winner, detail: s.mode === 'giveaway' ? `${countMen(s.board, 'host')}–${countMen(s.board, 'guest')}` : '' } : null);
 export const viewFor = (s, seat) => ({ ...s, seat });
 export const timeoutMove = (s, seat, random) => pickOne(legalMoves(s, seat), random);
 export const soundFor = (s) => (s.last.taken === null ? 'place' : 'capture');

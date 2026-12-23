@@ -22,10 +22,13 @@ Nothing to download and no account. It runs in the browser, and you can install 
 | **Hidden information** | Dominoes, Sea Battle |
 | **Touch skill** | Darts, Shooting Gallery |
 
-Five of them have a second style that changes one rule:
+Eight of them have a second style that changes one thing:
 
 - **Tic-Tac-Toe, Vanishing:** a fourth mark makes your oldest one disappear.
 - **Four in a Row, Pop Out:** pull your own disc out of the bottom row, and everything above slides down.
+- **Dots and Boxes, Treasure:** three boxes hold gold and are worth three.
+- **Nine Men's Morris, Five Men's:** a smaller board and five pieces each, so it's quicker.
+- **Checkers, Giveaway:** be first to lose all your pieces.
 - **Memory Match, Shuffle:** two cards that don't match swap places.
 - **Sea Battle, Salvo:** one shot for each ship you have left, all fired together.
 - **Darts, Countdown:** from 101 to exactly zero.

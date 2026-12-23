@@ -41,7 +41,7 @@ The individual games are familiar and free elsewhere. What makes this worth play
 | **Quick 5** | 5 | One each | See 3.2 |
 | **Ten** | 10 | One each | See 3.2 |
 | **Full Dozen** | All 12 | None | See 3.2 |
-| **Playlist** | 2 to 12, in a set order, repeats allowed | None | The host, up front |
+| **Playlist** | 2 to 12 different games, in a set order | None | The host, up front |
 
 ## 3. Match rules
 
@@ -50,7 +50,7 @@ The individual games are familiar and free elsewhere. What makes this worth play
 - Win: **3 points**. Draw: **1 point each**. Loss: 0.
 - The **final game is worth double**: 6 for a win, 2 each for a draw.
 - Most points wins the match.
-- If someone's lead is bigger than the points still available, the match ends there.
+- If someone's lead is bigger than the points still available, the match ends there. The result says so and offers to **play the remaining games anyway**, just for fun. Points keep adding up on screen, but the winner stays the same, even if someone leaves, and nothing more goes on record. Online, the host's phone offers it.
 - If points are level at the end, **Rock Paper Scissors** decides it, first to 2 (see 3.6).
 
 A single game awards no points, only a win, loss or draw.
@@ -60,7 +60,7 @@ A single game awards no points, only a win, loss or draw.
 1. In Quick 5 and Ten, each player secretly bans one game or taps **Skip** to ban nothing. Choices are revealed together. If both ban the same game, only that game is removed. Running out of time counts as Skip. Bans only happen when enough games would be left to fill the match.
 2. A coin toss decides who chooses the first game.
 3. After that, **the loser of the last game chooses**. After a draw, the player behind on points chooses. If points are level too, it's whoever didn't choose last.
-4. No game is played twice in a series, except in a Playlist.
+4. No game is played twice in a series.
 5. **Surprise me** picks at random from what's allowed.
 6. A **Quick 5 contains at most one Strategy game**. Once one is played, the others are locked for that match.
 
@@ -122,17 +122,21 @@ Lengths are estimates. "Starter" means the player going first under 3.3.
 Computer levels follow one pattern: **Easy** makes obvious mistakes, **Normal** is a fair opponent for a casual player, and **Hard** plays well but never uses information a human wouldn't have.
 
 ### Styles
-Five games come in two styles. Each second style changes one rule and keeps the same board:
+Eight games come in two styles. Each second style changes one thing about the game:
 
 | Game | Classic | Second style |
 |---|---|---|
 | Tic-Tac-Toe | Marks stay | **Vanishing:** three marks each |
 | Four in a Row | Drop only | **Pop Out:** drop, or pull your own disc out of the bottom row |
+| Dots and Boxes | Every box counts one | **Treasure:** three boxes count three |
+| Nine Men's Morris | Nine pieces each | **Five Men's:** a smaller board and five pieces each |
+| Checkers | Take every piece | **Giveaway:** lose all of yours |
 | Memory Match | Cards stay put | **Shuffle:** a wrong pair swaps places |
 | Sea Battle | One shot at a time | **Salvo:** one shot for each ship left, fired together |
 | Darts | Highest total | **Countdown:** from 101 to exactly zero |
 
 - **Classic is always the default.** Surprise me, the computer, a choice that runs out of time and the daily challenge all use it.
+- **Making a Playlist:** tap the game tiles in the order you want to play them, and tap one again to take it off. Each picked tile shows its number, and the last one's is gold, with "Double points" under the game's name. Below, a Styles section has one line for each picked game that has a choice.
 - Whoever picks the game picks the style: on the setup screen for a single game, for each such game in a Playlist, otherwise when choosing the next game. Setup remembers the last style used for each game.
 - Each style has its own quick help, shown the first time it's played. Both styles share one record.
 
@@ -152,6 +156,7 @@ Five games come in two styles. Each second style changes one rule and keeps the 
 ### 4.3 Dots and Boxes
 - 4×4 boxes (5×5 dots). Draw one line per turn. Completing a box claims it and gives you another turn.
 - Most boxes wins. 8 each is a draw.
+- **Treasure:** three boxes, picked at random and marked with a gold coin from the start, are worth 3 points each. Most points wins; 11 each is a draw.
 - **Touch:** tap near a line. The nearest free line highlights before you lift your finger.
 - **Computer:** Easy takes boxes when it sees them, Normal avoids giving them away, Hard also counts chains.
 
@@ -161,6 +166,7 @@ Five games come in two styles. Each second style changes one rule and keeps the 
 - Three in a line is a mill, and lets you remove one rival piece. It can't come from a mill unless they all are. Closing two mills at once still removes only one.
 - You lose with fewer than three pieces after the placing phase, or with no legal move.
 - **Draw:** the same position three times, or 25 moves each without a removal.
+- **Five Men's:** the board without its inner square, so 16 points, and five pieces each. No flying. Six pieces each is the other traditional way, but then good players only block each other: 45 of 60 simulated Hard games were draws. With five it's 42 of 100 on Hard and 31 of 200 on Normal, and starting makes little difference.
 - **Computer:** look-ahead search scoring mills, mobility and pieces.
 
 ### 4.5 Reversi
@@ -177,6 +183,7 @@ Five games come in two styles. Each second style changes one rule and keeps the 
 - Reaching the far row makes a king and ends the turn.
 - You lose with no pieces or no legal move.
 - **Draw:** the same position three times, or 40 moves each without a capture or an ordinary piece advancing.
+- **Giveaway:** the same moves, but losing your last piece or having no legal move wins. Where Classic would be a draw, whoever has fewer pieces left wins, and only equal numbers are a draw. Without that, 40% of simulated games were drawn; with it, 4% or fewer.
 - **Computer:** look-ahead search that follows captures through to the end.
 
 ### 4.7 Pig
@@ -205,7 +212,7 @@ Five games come in two styles. Each second style changes one rule and keeps the 
 - Each player has an **8×8 sea** and four ships of length **4, 3, 3 and 2**. Smaller than the traditional board, so it stays short and squares are big enough to tap.
 - Ships lie across or down, and may touch. Placement has a 60-second limit online and a Shuffle button. Unplaced ships are placed at random.
 - One shot per turn, and **a hit gives you another shot**. Sinking a ship is announced. Sink all four to win. There are no draws.
-- **Salvo:** you mark one square for each ship you have left, change your mind as often as you like, then fire them all together. Hits don't earn extra shots, and losing a ship costs you one. The very first salvo is only two shots: with four, whoever starts won 64% of simulated games, and with two it's 52%. A turn has 45 seconds; out of time, what's marked is fired and the rest go at random.
+- **Salvo:** you mark one square for each ship you have left, and about a second after the last mark they're all fired together. Tapping a marked square before then takes it back, and pausing holds fire. Hits don't earn extra shots, and losing a ship costs you one. The very first salvo is only two shots: with four, whoever starts won 64% of simulated games, and with two it's 52%. A turn has 45 seconds; out of time, what's marked is fired and the rest go at random.
 - **Same phone:** the screen is covered before each player's placement and at each change of turn. After a salvo there are three seconds to see the result first.
 - **Computer:** Easy shoots mostly at random, Normal follows up hits, Hard also targets where the remaining ships could fit.
 

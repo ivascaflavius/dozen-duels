@@ -13,7 +13,7 @@ const OPTIONS = {
 const optionsFor = (id) => OPTIONS[id] || (stylesOf(id) ? [...stylesOf(id).map((mode) => ({ mode })), { samePhone: true }] : [{}]);
 const nameOf = (id, { mode } = {}) => (mode && mode !== 'classic' ? `${id} ${mode}` : id);
 // How often Hard should beat Easy. Pig is mostly luck, so it needs more games.
-const STRENGTH = { reversi: { total: 20, share: 0.85 }, checkers: { total: 20, share: 0.85 }, 'nine-mens-morris': { total: 20, share: 0.85 }, dominoes: { total: 600, share: 0.55 }, pig: { total: 400, share: 0.6 }, 'four-in-a-row': { total: 24, share: 0.9 }, 'dots-and-boxes': { total: 24, share: 0.9 }, 'four-in-a-row popout': { total: 16, share: 0.85 }, 'tic-tac-toe': { total: 60, share: 0.6 } };
+const STRENGTH = { reversi: { total: 20, share: 0.85 }, checkers: { total: 20, share: 0.85 }, 'nine-mens-morris': { total: 20, share: 0.85 }, dominoes: { total: 600, share: 0.55 }, pig: { total: 400, share: 0.6 }, 'four-in-a-row': { total: 24, share: 0.9 }, 'dots-and-boxes': { total: 24, share: 0.9 }, 'nine-mens-morris five': { total: 20, share: 0.8 }, 'checkers giveaway': { total: 20, share: 0.8 }, 'dots-and-boxes treasure': { total: 24, share: 0.85 }, 'four-in-a-row popout': { total: 16, share: 0.85 }, 'tic-tac-toe': { total: 60, share: 0.6 } };
 const copy = (v) => JSON.parse(JSON.stringify(v));
 
 for (const { id } of [...GAMES, ...STEPS]) {

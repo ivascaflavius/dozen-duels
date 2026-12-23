@@ -4,10 +4,10 @@
 export const GAMES = [
   { id: 'tic-tac-toe', type: 'quick', styles: ['classic', 'vanishing'], load: () => import('./tic-tac-toe/index.js') },
   { id: 'four-in-a-row', type: 'quick', styles: ['classic', 'popout'], load: () => import('./four-in-a-row/index.js') },
-  { id: 'dots-and-boxes', type: 'quick', load: () => import('./dots-and-boxes/index.js') },
-  { id: 'nine-mens-morris', type: 'strategy', load: () => import('./nine-mens-morris/index.js') },
+  { id: 'dots-and-boxes', type: 'quick', styles: ['classic', 'treasure'], load: () => import('./dots-and-boxes/index.js') },
+  { id: 'nine-mens-morris', type: 'strategy', styles: ['classic', 'five'], load: () => import('./nine-mens-morris/index.js') },
   { id: 'reversi', type: 'strategy', load: () => import('./reversi/index.js') },
-  { id: 'checkers', type: 'strategy', load: () => import('./checkers/index.js') },
+  { id: 'checkers', type: 'strategy', styles: ['classic', 'giveaway'], load: () => import('./checkers/index.js') },
   { id: 'pig', type: 'luck', load: () => import('./pig/index.js') },
   { id: 'memory-match', type: 'luck', styles: ['classic', 'shuffle'], load: () => import('./memory-match/index.js') },
   { id: 'dominoes', type: 'hidden', load: () => import('./dominoes/index.js') },

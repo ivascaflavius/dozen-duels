@@ -87,6 +87,9 @@ const SIGNS = {
   grid: '<path d="M9 3.500v17M15 3.500v17M3.500 9h17M3.500 15h17"/>',
   info: `<circle cx="12" cy="12" r="9.500"/><path d="M12 11v6"/><circle ${F} cx="12" cy="7.300" r="1.500"/>`,
   salvo: `<circle ${F} cx="6.500" cy="7" r="3"/><circle ${F} cx="17.500" cy="7" r="3"/><circle ${F} cx="6.500" cy="17" r="3"/><circle ${F} cx="17.500" cy="17" r="3"/>`,
+  five: '<rect x="4" y="4" width="16" height="16"/><rect x="9" y="9" width="6" height="6"/><path d="M12 4v5M12 15v5M4 12h5M15 12h5"/>',
+  giveaway: '<rect x="4" y="11" width="16" height="9" rx="1"/><path d="M3 7.500h18V11H3zM12 7.500V20M12 7.500C9 7.500 7 6 8 4.300S12 5 12 7.500zM12 7.500c3 0 5-1.500 4-3.200S12 5 12 7.500z"/>',
+  treasure: '<path d="M7 4h10l4 5.500L12 20.500 3 9.500zM3 9.500h18M12 20.500l-4-11L12 4l4 5.500z"/>',
   countdown: '<path d="M12 3v17M5 13l7 7 7-7"/>',
   code: '<path d="M8 6.500L2.500 12 8 17.500M16 6.500l5.500 5.500-5.500 5.500M13.500 4.500l-3 15"/>',
   smile: `<circle cx="12" cy="12" r="9.500"/><circle ${F} cx="8.700" cy="9.800" r="1.500"/><circle ${F} cx="15.300" cy="9.800" r="1.500"/><path d="M7.500 14q4.500 4.500 9 0"/>`,
@@ -120,5 +123,5 @@ export const emblem = (kind, seat = 'host') => drawing(EMBLEMS[kind](seat), `emb
 export const sign = (name) => drawing(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round">${SIGNS[name]}</svg>`, 'sign');
 // What goes inside a button: a sign, then its words.
 export const labeled = (name, words) => [sign(name), h('span', {}, words)];
-export const styleSign = (mode) => ({ vanishing: 'wait', popout: 'bank', shuffle: 'shuffle', salvo: 'salvo', countdown: 'countdown' }[mode] || 'grid');
+export const styleSign = (mode) => ({ vanishing: 'wait', popout: 'bank', shuffle: 'shuffle', salvo: 'salvo', countdown: 'countdown', five: 'five', giveaway: 'giveaway', treasure: 'treasure' }[mode] || 'grid');
 export const isSign = (name) => Object.hasOwn(SIGNS, name);

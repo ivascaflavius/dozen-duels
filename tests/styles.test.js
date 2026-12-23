@@ -1,10 +1,15 @@
-// The second ways to play: Countdown, Shuffle, Salvo and Pop Out.
+// The second ways to play, one after the other.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as Darts from '../js/games/darts/rules.js';
 import * as Memory from '../js/games/memory-match/rules.js';
 import * as Sea from '../js/games/sea-battle/rules.js';
 import * as Four from '../js/games/four-in-a-row/rules.js';
+import * as Checkers from '../js/games/checkers/rules.js';
+import * as Morris from '../js/games/nine-mens-morris/rules.js';
+import * as Dots from '../js/games/dots-and-boxes/rules.js';
+import { chooseAiMove as checkersAi } from '../js/games/checkers/ai.js';
+import { chooseAiMove as dotsAi } from '../js/games/dots-and-boxes/ai.js';
 import { chooseAiMove as fourAi } from '../js/games/four-in-a-row/ai.js';
 import { chooseAiMove as seaAi } from '../js/games/sea-battle/ai.js';
 
@@ -131,4 +136,58 @@ test('Pop Out: the computer takes a win, by dropping or popping, and blocks one'
     assert.deepEqual(fourAi(Four.viewFor(pops([0, 6, 0, 6, 0, 5]), 'host'), 'host', level, Math.random), { type: 'drop', col: 0 });
     assert.deepEqual(fourAi(Four.viewFor(pops([3, 2, 2, 3, 2, 4, 4, 1, 1, 4, 3, 3]), 'host'), 'host', level, Math.random), { type: 'pop', col: 3 });
   }
+});
+
+// ---- Giveaway
+const giveaway = (men, turn = 'host') => ({ ...Checkers.createState({ starter: 'host', options: { mode: 'giveaway' } }), turn, seen: [], board: Array.from({ length: 64 }, (_, i) => men[i] || null) });
+const step = (s, from, to) => Checkers.reduce(s, { type: 'move', seat: s.turn, from, to });
+
+test('Giveaway: losing your last piece, or having no move, wins', () => {
+  let s = step(giveaway({ 46: 'h', 28: 'g', 1: 'g' }), 46, 37);
+  assert.equal(s.winner, null);
+  s = step(s, 28, 46);
+  assert.deepEqual(Checkers.result(s), { winner: 'host', detail: '0–2' });
+  assert.equal(step(giveaway({ 24: 'g', 33: 'h', 49: 'h', 42: 'h' }), 49, 40).winner, 'guest', 'blocked');
+});
+
+test('Giveaway: when nobody gets anywhere, fewer pieces wins', () => {
+  const shuffle = (s) => { for (let i = 0; i < 20 && !s.winner; i++) for (const [from, to] of [[63, 54], [0, 9], [54, 63], [9, 0]]) if (!s.winner) s = step(s, from, to); return s; };
+  assert.equal(shuffle(giveaway({ 63: 'H', 0: 'G', 5: 'g' })).winner, 'host');
+  assert.equal(shuffle(giveaway({ 63: 'H', 0: 'G' })).winner, 'draw');
+});
+
+test('Giveaway: the computer offers its last piece', () => {
+  const s = giveaway({ 44: 'h', 28: 'g', 1: 'g', 3: 'g' });
+  for (const level of ['normal', 'hard']) assert.ok([35, 37].includes(checkersAi(Checkers.viewFor(s, 'host'), 'host', level, Math.random).to));
+});
+
+// ---- Five Men's
+test('Five Men’s: 16 points, five pieces each, and three can’t fly', () => {
+  const fresh = Morris.createState({ starter: 'host', options: { mode: 'five' } });
+  assert.deepEqual([fresh.board.length, fresh.hand], [16, { host: 5, guest: 5 }]);
+  const s = { ...fresh, hand: { host: 0, guest: 0 }, board: fresh.board.map((_, p) => ([0, 1, 3].includes(p) ? 'host' : [5, 6, 12].includes(p) ? 'guest' : null)) };
+  assert.ok(Morris.legalMoves(s, 'host').every((m) => Morris.mapFor(s.board).nextTo[m.from].includes(m.to)));
+  const mill = Morris.reduce(s, { type: 'slide', seat: 'host', from: 3, to: 2 });
+  assert.equal(mill.removing, true);
+  assert.equal(Morris.reduce(mill, { type: 'remove', seat: 'host', at: 12 }).winner, 'host');
+});
+
+// ---- Treasure
+test('Treasure: three boxes are worth three, and a match can’t start with others', () => {
+  const fresh = Dots.createState({ starter: 'host', options: { mode: 'treasure' }, random: () => 0 });
+  assert.deepEqual(fresh.treasures, [0, 1, 2]);
+  let s = fresh;
+  for (const line of [0, 4, 20, 21]) s = Dots.reduce(s, { type: 'line', seat: s.turn, line });
+  assert.deepEqual([Dots.countPoints(s, 'host') + Dots.countPoints(s, 'guest'), s.closed], [3, 1]);
+  for (const treasures of [undefined, [0, 1], [0, 0, 1], [2, 1, 0], [0, 1, 16], [0, 1, '2']]) assert.ok(!Dots.isValidState({ ...fresh, treasures }));
+  assert.ok(!Dots.isValidState({ ...Dots.createState({ starter: 'host' }), treasures: [0, 1, 2] }));
+});
+
+test('Treasure: the computer goes for the gold when it must choose', () => {
+  // Only two boxes are left, each needing two lines. Opening the plain one loses less.
+  const lines = Array(40).fill('host');
+  const [a, b] = [0, 15].map((box) => Dots.BOX_LINES[box]);
+  a.slice(0, 1).concat(a[2], b[1], b[3]).forEach((line) => { lines[line] = null; });
+  const line = dotsAi({ lines, treasures: [0, 5, 6] }, 'guest', 'hard', Math.random).line;
+  assert.ok(b.includes(line), `${line}`);
 });

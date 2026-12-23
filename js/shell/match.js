@@ -21,9 +21,10 @@ import { FORMATS, standing, nextChooser, availableGames, pointsFor, hasBans } fr
 // `gameId` is what runs in this step, `pick` the game chosen for the next.
 // `bans` lists the games ruled out, `playlist` the games in order for that format.
 // `daily` is the date, if this is a daily challenge.
+// `extra` means the winner is already settled and the rest is just for fun.
 // `tally` counts earlier games (single) or earlier matches (series).
 const FIELDS = ['id', 'mode', 'format', 'level', 'names', 'tally', 'gameNumber', 'kind', 'gameId', 'starter', 'options',
-  'firstStarter', 'firstChooser', 'chooser', 'pick', 'history', 'bans', 'playlist', 'daily'];
+  'firstStarter', 'firstChooser', 'chooser', 'pick', 'history', 'bans', 'playlist', 'daily', 'extra'];
 
 const toss = (random) => (random() < 0.5 ? 'host' : 'guest');
 
@@ -51,7 +52,7 @@ export class Match {
   }
 
   static #opening(setup, { gameId, options, playlist, starter }, random) {
-    const base = { ...setup, gameNumber: setup.gameNumber + 1, history: [], bans: [], playlist: null, firstStarter: starter, pick: null, chooser: null };
+    const base = { ...setup, gameNumber: setup.gameNumber + 1, history: [], bans: [], playlist: null, firstStarter: starter, pick: null, chooser: null, extra: null };
     const first = openingStep({ format: setup.format, gameId, playlist });
     if (setup.format === 'single') return { ...base, kind: 'game', gameId, options, starter, firstChooser: null };
     if (setup.format === 'playlist') return { ...base, kind: 'game', gameId: first, options, starter, playlist, firstChooser: null };
@@ -96,10 +97,23 @@ export class Match {
     const outcome = this.log.outcome();
     if (!this.isSeries) return outcome && { winner: outcome.winner, forfeit: outcome.forfeit };
     const forfeit = this.log.abandoned || gaveUp(outcome?.forfeit);
+    if (this.extra) {
+      const { winner } = standing(this.history, this.games); // nothing can change it now
+      if (forfeit) return { winner, forfeit };
+      return this.kind === 'game' && outcome && !this.gamesLeft ? { winner } : null;
+    }
     if (this.kind === 'decider' && outcome) return { winner: outcome.winner, decider: true, forfeit };
     const { winner } = standing(this.results(), this.games);
     if (this.kind === 'game' && outcome && winner && !gaveUp(outcome.forfeit)) return { winner };
     return forfeit ? { winner: other(forfeit.seat), forfeit } : null;
+  }
+
+  get gamesLeft() { return this.isSeries ? this.games - this.results().length : 0; }
+
+  // Won with games to spare, which can still be played for fun.
+  get canPlayOn() {
+    const end = !this.extra && this.gamesLeft > 0 && this.finished();
+    return !!end && !end.forfeit;
   }
 
   // How far undoing would go back: this seat's last move and all that came
@@ -147,15 +161,15 @@ export class Match {
   get nextChooser() { return nextChooser(this.results(), this.games, this.firstChooser); }
 
   // The setup for the next step of a series, or null if this one isn't over
-  // or nothing follows it. Pass it to Match.start once its code is loaded.
-  plan(random = Math.random) {
+  // or nothing follows it. `playOn` carries on after an early win. Pass it to Match.start once its code is loaded.
+  plan(random = Math.random, { playOn = false } = {}) {
     const outcome = this.log.outcome();
-    if (!this.isSeries || !outcome || this.finished()) return null;
+    if (!this.isSeries || !outcome || (playOn ? !this.canPlayOn : this.finished())) return null;
     // A playlist's options hold throughout. Otherwise they come with the
     // choice of a game, and wait while a throw decides who starts it.
     const keeps = this.playlist || this.kind === 'starter';
     const options = (keeps ? this.options : this.kind === 'choose' && this.state.mode && { mode: this.state.mode }) || {};
-    const setup = { ...this.#fields(), gameNumber: this.gameNumber + 1, options, history: this.results(), pick: null };
+    const setup = { ...this.#fields(), gameNumber: this.gameNumber + 1, options, history: this.results(), pick: null, extra: this.extra || playOn || null };
     const game = (gameId, starter) => ({ ...setup, kind: 'game', gameId, starter });
     // What follows once the next game is known. It will be number `index`, from 0.
     const lead = (picked, index) => {
@@ -200,6 +214,7 @@ export class Match {
       if (daily && (!isDay(daily) || format !== 'playlist')) return null;
       if (!rules || !fits[kind] || (format === 'single' && kind !== 'game') || (format === 'playlist') !== !!playlist) return null;
       if (playlist && (kind === 'choose' || kind === 'ban' || (kind === 'game' && playlist[history.length] !== snapshot.gameId))) return null;
+      if (snapshot.extra && (format === 'single' || kind === 'ban' || kind === 'decider' || !standing(history, playlist ? playlist.length : FORMATS[format].games).winner)) return null;
       if (kind === 'ban' && (history.length || !FORMATS[format].bans)) return null;
       if (history.length >= (playlist ? playlist.length : FORMATS[format].games) + (kind === 'decider' ? 1 : 0)) return null;
       if (!rules.isValidState(snapshot.initial) || snapshot.initial.starter !== snapshot.starter) return null;

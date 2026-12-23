@@ -16,7 +16,7 @@ export default {
     steps: [
       { event: { type: 'salvo', seat: 'guest', cells: [50, 21] } },
       ...[20, 28, 43].map((cell) => ({ tap: `.theirs .square:nth-of-type(${cell + 1})`, select: true })),
-      { tap: '.fire', event: { type: 'salvo', seat: 'host', cells: [20, 28, 43, 10] } },
+      { tap: '.theirs .square:nth-of-type(11)', event: { type: 'salvo', seat: 'host', cells: [20, 28, 43, 10] } },
     ],
   },
 };

@@ -37,7 +37,7 @@ test('Dots and Boxes: closing a box scores and moves again; one line can close t
   s = run(Dots, s, 'line', 'line', [21]);
   assert.deepEqual([s.boxes[0], s.turn, s.closed], ['guest', 'guest', 1]);
   s = run(Dots, Dots.createState({ starter: 'host' }), 'line', 'line', [0, 4, 20, 1, 5, 22, 21]);
-  assert.deepEqual([Dots.countBoxes(s, 'host'), s.turn], [2, 'host']);
+  assert.deepEqual([Dots.countPoints(s, 'host'), s.turn], [2, 'host']);
 });
 
 test('Pig: a 1 loses the pot, and banking keeps it', () => {

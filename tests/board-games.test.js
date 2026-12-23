@@ -72,11 +72,13 @@ test('Checkers: with two captures to choose from, the computer takes the longer 
 const morris = (host, guest, extra = {}) => ({ ...Morris.createState({ starter: 'host' }), hand: { host: 0, guest: 0 }, board: Array.from({ length: 24 }, (_, p) => (host.includes(p) ? 'host' : guest.includes(p) ? 'guest' : null)), ...extra });
 const go = (s, move) => Morris.reduce(s, { seat: s.turn, ...move });
 
-test('Morris: the board has 16 mills and 32 links', () => {
-  assert.equal(Morris.MILLS.length, 16);
-  assert.equal(new Set(Morris.MILLS.map((m) => [...m].sort().join())).size, 16);
-  assert.equal(Morris.NEXT_TO.flat().length, 64);
-  Morris.NEXT_TO.forEach((list, p) => list.forEach((q) => assert.ok(Morris.NEXT_TO[q].includes(p))));
+test('Morris: both boards have the right mills and links', () => {
+  for (const [size, mills, links] of [[24, 16, 32], [16, 8, 20]]) {
+    const map = Morris.mapFor(Array(size));
+    assert.equal(new Set(map.mills.map((m) => [...m].sort().join())).size, mills);
+    assert.equal(map.nextTo.flat().length, links * 2);
+    map.nextTo.forEach((list, p) => list.forEach((q) => assert.ok(map.nextTo[q].includes(p))));
+  }
 });
 
 test('Morris: a mill takes one piece, not from a mill unless they all are', () => {

@@ -73,7 +73,7 @@ export function mount(root, { onMove }) {
       input.select(canAct && view.chain !== null ? view.chain : null);
       mark();
       const forced = moves.length > 0 && taken(moves[0]) !== null;
-      hint.textContent = !forced ? '' : view.chain !== null ? text.again : text.must;
+      hint.textContent = !forced ? (view.mode === 'giveaway' && !view.winner ? text.giveaway : '') : view.chain !== null ? text.again : text.must;
     },
     destroy() { root.replaceChildren(); },
   };

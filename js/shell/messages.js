@@ -80,6 +80,7 @@ export function parseSnapshot(v) {
     pick: isListed(v.pick) ? v.pick : null,
     bans: [...v.bans],
     playlist,
+    extra: v.extra === true || null,
     gameId: v.gameId,
     gameNumber: v.gameNumber,
     starter: v.starter,

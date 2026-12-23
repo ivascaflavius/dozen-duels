@@ -5,6 +5,7 @@ import { boat } from './ships.js';
 import { SIZE, FLEET, shipCells, fleetCells, randomLayout } from './rules.js';
 
 const text = T.seaBattle;
+const FIRE_MS = 1200; // after the last mark of a salvo, to take one back
 const squareName = (cell) => `${'ABCDEFGH'[cell % SIZE]}${Math.floor(cell / SIZE) + 1}`;
 const percent = (n) => `${(n / SIZE) * 100}%`;
 
@@ -41,12 +42,13 @@ export function mount(root, { onMove }) {
     update(view, info) {
       const wanted = view.phase === 'place' ? 'place' : 'shoot';
       if (screen?.kind !== wanted) {
+        screen?.stop?.();
         area.replaceChildren();
         screen = wanted === 'place' ? placement(area, onMove) : shooting(area, onMove);
       }
       screen.update(view, info);
     },
-    destroy() { root.replaceChildren(); },
+    destroy() { screen?.stop?.(); root.replaceChildren(); },
   };
 }
 
@@ -173,22 +175,32 @@ function sea(className, onFire) {
 }
 
 function shooting(area, onMove) {
-  // In Salvo, taps mark squares and nothing happens until Fire.
+  // In Salvo, taps mark squares. The last mark fires them all, after a moment.
   let latest = null;
   let marked = [];
+  let timer = null;
   const size = () => latest.view.size;
   function mark(cell) {
     if (marked.includes(cell)) marked = marked.filter((c) => c !== cell);
     else marked = [...marked.slice(size() === 1 ? 1 : 0), cell].slice(0, size());
+    hold();
     draw();
   }
-  const fire = h('button', { class: 'btn primary fire', type: 'button', onclick: () => { if (marked.length === size()) onMove({ type: 'salvo', cells: marked }); } }, labeled('salvo', text.fire));
+  function hold() {
+    clearTimeout(timer);
+    timer = null;
+  }
+  // Pausing holds fire too. The marks stay.
+  function arm() {
+    if (!latest.info.canAct || !marked.length || marked.length !== size()) hold();
+    else timer ??= setTimeout(() => { timer = null; onMove({ type: 'salvo', cells: marked }); }, FIRE_MS);
+  }
   const theirs = sea('theirs', (cell) => (latest.view.mode === 'salvo' ? mark(cell) : onMove({ type: 'shoot', cell })));
   const mine = sea('mine small');
   const hint = h('p', { class: 'hint', 'aria-live': 'polite' });
   const afloat = h('div', { class: 'afloat' });
   area.append(
-    h('div', { class: 'sea-say' }, hint, fire), framed(theirs.grid),
+    hint, framed(theirs.grid),
     h('div', { class: 'sea-lower' },
       h('div', {}, h('p', { class: 'label' }, text.mine), framed(mine.grid, true)),
       h('div', {}, h('p', { class: 'label' }, text.left), afloat)),
@@ -209,11 +221,11 @@ function shooting(area, onMove) {
     const { view, info } = latest;
     const { last, seat } = view;
     const cells = last ? last.cells || [last.cell] : [];
-    if (!info.canAct) marked = [];
+    if (view.turn !== seat) marked = [];
+    if (view.mode === 'salvo') arm();
     theirs.draw(view.theirs, { playable: info.canAct, last: last?.seat === seat ? cells : [], marked });
     mine.draw(view.mine, { last: last && last.seat !== seat ? cells : [] });
-    fire.hidden = view.mode !== 'salvo';
-    fire.disabled = !info.canAct || marked.length !== size();
+    theirs.grid.classList.toggle('firing', timer !== null);
     afloat.replaceChildren(...view.theirs.afloat.map((n) => h('span', { class: 'mini', role: 'img', 'aria-label': text.ship(n) }, boat(n))), ...(view.theirs.afloat.length ? [] : [h('span', { class: 'label' }, text.noneLeft)]));
     hint.textContent = message(view);
   }
@@ -221,6 +233,7 @@ function shooting(area, onMove) {
   return {
     kind: 'shoot',
     update(view, info) { latest = { view, info }; draw(); },
+    stop: hold,
     // Out of time: what's marked still goes, with the rest at random.
     lateMove() {
       if (latest?.view.mode !== 'salvo' || !latest.info.canAct) return null;

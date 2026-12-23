@@ -6,6 +6,7 @@ import { Session } from '../js/shell/session.js';
 import { GAMES, STEPS, loadGame } from '../js/games/index.js';
 import { seededRandom, pickOne } from '../js/shell/rng.js';
 import { parseSnapshot } from '../js/shell/messages.js';
+import { linesFrom } from '../js/shell/records.js';
 import { FakeRoom, openLink, settle } from './helpers.js';
 
 for (const { id } of [...GAMES, ...STEPS]) await loadGame(id);
@@ -243,6 +244,32 @@ test('online, both phones play a whole Quick 5 in step, with the guest asking to
   Object.values(sessions).forEach((s) => s.close());
 });
 
+test('online, the host can play on after an early win, and the guest comes along', async () => {
+  const quiet = { onTick() {}, save() {}, onChange() {} };
+  for (let seed = 0; ; seed++) {
+    assert.ok(seed < 30, 'no early win');
+    const room = new FakeRoom();
+    const random = seededRandom(`playon${seed}`);
+    const host = await openLink(room, 'host', 'Ana', { format: 'quick5' });
+    const guest = await openLink(room, 'guest', 'Bo', { format: 'quick5' });
+    await settle();
+    const { match } = playMatch('online', `playon${seed}`);
+    if (!match.canPlayOn) { host.leave(); guest.leave(); continue; }
+    host.startMatch(match);
+    await settle();
+    const sessions = [new Session({ link: host, random }, quiet), new Session({ link: guest, random }, quiet)];
+    await sessions[1].playOn();
+    assert.equal(host.match, match, 'the guest can’t start it');
+    await sessions[0].playOn();
+    await settle();
+    assert.deepEqual([host.match.extra, guest.match.extra, guest.match.kind, guest.match.gameNumber], [true, true, host.match.kind, match.gameNumber + 1]);
+    assert.equal(guest.match.finished(), null);
+    sessions.forEach((s) => s.close());
+    host.leave(); guest.leave();
+    return;
+  }
+});
+
 test('online, a game waits while either player reads the rules, but not for long', async (t) => {
   const room = new FakeRoom();
   const sessions = {};
@@ -315,4 +342,43 @@ test('a Playlist keeps a style for each game in it, also when played again', () 
   assert.deepEqual(match.toSnapshot().options, { modes });
   const odd = { ...match.toSnapshot(), options: { modes: { darts: 'nope', pig: 'classic', 'sea-battle': 'salvo' } } };
   assert.deepEqual(parseSnapshot(JSON.parse(JSON.stringify(odd))).options, { modes: { 'sea-battle': 'salvo' } });
+});
+
+test('after an early win the rest can be played for fun, and nothing changes who won', () => {
+  const win = (match, winner) => { match.log.play(winner === 'host' ? 'guest' : 'host', { type: '@quit' }); return match; };
+  let tried = 0;
+  for (const [format, playlist] of [['quick5', null], ['playlist', ['pig', 'darts', 'dominoes', 'reversi', 'memory-match']]]) {
+    for (let i = 0; i < 40; i++) {
+      const random = seededRandom(`on${format}${i}`);
+      let { match } = playMatch(i % 2 ? 'online' : 'local', `on${i}`, { format, playlist });
+      if (!match.canPlayOn) { assert.equal(match.plan(random, { playOn: true }), null); continue; }
+      tried++;
+      const { winner } = match.finished();
+      const totals = match.totals();
+      assert.equal(match.plan(random), null, 'only when asked');
+      match = Match.start(match.plan(random, { playOn: true }), random);
+      assert.equal(win(Match.fromSnapshot(match.toSnapshot()), winner === 'host' ? 'guest' : 'host').finished().winner, winner, 'not even by leaving');
+      while (!match.finished()) {
+        assert.equal(match.extra, true);
+        while (!match.log.outcome()) {
+          const seat = pickOne(match.log.activeSeats(), random);
+          assert.ok(match.log.play(seat, match.rules.prepare(match.state, seat, match.rules.timeoutMove(match.state, seat, random), random)));
+        }
+        const again = Match.fromSnapshot(parseSnapshot(JSON.parse(JSON.stringify(match.toSnapshot()))));
+        assert.deepEqual([again.extra, again.finished()], [true, match.finished()]);
+        assert.deepEqual(linesFrom(match, 'host', 'easy', 1), [], 'nothing on record');
+        if (!match.finished()) match = Match.start(match.plan(random), random);
+      }
+      assert.equal(match.finished().winner, winner);
+      assert.deepEqual(match.totals(), totals, 'counted once');
+      assert.deepEqual([match.results().length, match.gamesLeft, match.canPlayOn], [5, 0, false]);
+      assert.equal(Match.start(match.planAgain({}, random), random).extra, null, 'a rematch counts again');
+    }
+  }
+  assert.ok(tried > 5, `${tried}`);
+});
+
+test('a match cannot claim to be for fun before it is decided', () => {
+  const match = Match.create({ mode: 'local', format: 'dozen', names: { host: 'A', guest: 'B' }, random: seededRandom('x') });
+  assert.equal(Match.fromSnapshot({ ...match.toSnapshot(), extra: true }), null);
 });

@@ -1,21 +1,22 @@
 // The computer at Nine Men's Morris: look-ahead scoring pieces, mills, lines of
 // two and room to move.
 
-import { movesFor, play, hasLost, other, MILLS, NEXT_TO, keyFor } from './rules.js';
+import { movesFor, play, hasLost, other, mapFor, keyFor } from './rules.js';
 import { bestMove } from '../../shell/search.js';
 import { pickOne } from '../../shell/rng.js';
 
 function score(s, seat) {
+  const { nextTo, mills } = mapFor(s.board);
   let total = 0;
-  for (let p = 0; p < 24; p++) {
+  for (let p = 0; p < s.board.length; p++) {
     const owner = s.board[p];
     if (!owner) continue;
     const sign = owner === seat ? 1 : -1;
-    total += sign * (100 + NEXT_TO[p].length * 2);
-    for (const q of NEXT_TO[p]) if (!s.board[q]) total += sign * 3;
+    total += sign * (100 + nextTo[p].length * 2);
+    for (const q of nextTo[p]) if (!s.board[q]) total += sign * 3;
   }
   total += 100 * (s.hand[seat] - s.hand[other(seat)]);
-  for (const mill of MILLS) {
+  for (const mill of mills) {
     let mine = 0;
     let theirs = 0;
     for (const p of mill) if (s.board[p] === seat) mine++; else if (s.board[p]) theirs++;

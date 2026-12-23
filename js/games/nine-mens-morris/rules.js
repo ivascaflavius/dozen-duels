@@ -1,15 +1,18 @@
 // Nine Men's Morris rules (SPEC 4.4). Points 0 to 7 are the outer square
 // clockwise from its top left corner, 8 to 15 the middle one, 16 to 23 the
 // inner one. Odd points are the middles of sides, where the squares join.
+// Five Men's leaves out the inner square, so its board has 16 points. (With
+// six pieces each on it, good players only block each other.)
 
 import { pickOne } from '../../shell/rng.js';
 
-export const MEN = 9;
+const MEN = 9;
+const FIVE = { men: 5, points: 16 };
 export const QUIET_LIMIT = 50; // 25 moves each
 const SEATS = ['host', 'guest'];
 export const other = (seat) => (seat === 'host' ? 'guest' : 'host');
 
-export const NEXT_TO = Array.from({ length: 24 }, (_, p) => {
+const NEXT_TO = Array.from({ length: 24 }, (_, p) => {
   const ring = p - (p % 8);
   const i = p % 8;
   const list = [ring + ((i + 1) % 8), ring + ((i + 7) % 8)];
@@ -17,17 +20,23 @@ export const NEXT_TO = Array.from({ length: 24 }, (_, p) => {
   if (i % 2 && p < 16) list.push(p + 8);
   return list;
 });
-export const MILLS = [
+const MILLS = [
   ...[0, 8, 16].flatMap((ring) => [0, 2, 4, 6].map((i) => [ring + i, ring + i + 1, ring + ((i + 2) % 8)])),
   ...[1, 3, 5, 7].map((i) => [i, i + 8, i + 16]),
 ];
-const MILLS_AT = Array.from({ length: 24 }, (_, p) => MILLS.filter((mill) => mill.includes(p)));
+// The lines of a board with this many points.
+const mapOf = (size) => {
+  const mills = MILLS.filter((mill) => mill.every((p) => p < size));
+  return { nextTo: NEXT_TO.slice(0, size).map((list) => list.filter((p) => p < size)), mills, millsAt: Array.from({ length: size }, (_, p) => mills.filter((mill) => mill.includes(p))) };
+};
+const MAPS = { 24: mapOf(24), 16: mapOf(16) };
+export const mapFor = (board) => MAPS[board.length];
 
-export const inMill = (board, p) => MILLS_AT[p].some(([a, b, c]) => board[a] === board[p] && board[b] === board[p] && board[c] === board[p]);
+export const inMill = (board, p) => mapFor(board).millsAt[p].some(([a, b, c]) => board[a] === board[p] && board[b] === board[p] && board[c] === board[p]);
 
 export const pointsOf = (board, seat) => {
   const list = [];
-  for (let p = 0; p < 24; p++) if (board[p] === seat) list.push(p);
+  for (let p = 0; p < board.length; p++) if (board[p] === seat) list.push(p);
   return list;
 };
 
@@ -37,14 +46,17 @@ export function removable(board, rival) {
   return loose.length ? loose : all;
 }
 
+// On the small board everything is close enough already.
+export const canFly = (board, men) => men === 3 && board.length === 24;
+
 // The part of the state that decides which moves exist: { board, hand, turn, removing }
 export function movesFor({ board, hand, turn, removing }) {
   if (removing) return removable(board, other(turn)).map((at) => ({ type: 'remove', at }));
   const free = [];
-  for (let p = 0; p < 24; p++) if (!board[p]) free.push(p);
+  for (let p = 0; p < board.length; p++) if (!board[p]) free.push(p);
   if (hand[turn]) return free.map((to) => ({ type: 'put', to }));
   const mine = pointsOf(board, turn);
-  return mine.flatMap((from) => (mine.length === 3 ? free : NEXT_TO[from].filter((to) => !board[to])).map((to) => ({ type: 'slide', from, to })));
+  return mine.flatMap((from) => (canFly(board, mine.length) ? free : mapFor(board).nextTo[from].filter((to) => !board[to])).map((to) => ({ type: 'slide', from, to })));
 }
 
 export function play({ board, hand, turn, removing }, move) {
@@ -68,11 +80,12 @@ export function hasLost(s) {
 
 export const keyFor = ({ board, turn }) => turn[0] + board.map((owner) => (owner ? owner[0] : '-')).join('');
 
-export function createState({ starter }) {
-  return { starter, turn: starter, board: Array(24).fill(null), hand: { host: MEN, guest: MEN }, removing: false, last: null, quiet: 0, seen: [], winner: null };
+export function createState({ starter, options = {} }) {
+  const { men, points } = options.mode === 'five' ? FIVE : { men: MEN, points: 24 };
+  return { ...(options.mode === 'five' && { mode: 'five' }), starter, turn: starter, board: Array(points).fill(null), hand: { host: men, guest: men }, removing: false, last: null, quiet: 0, seen: [], winner: null };
 }
 
-export const isValidState = (s) => !!s && SEATS.includes(s.starter) && JSON.stringify(s) === JSON.stringify(createState({ starter: s.starter }));
+export const isValidState = (s) => !!s && SEATS.includes(s.starter) && JSON.stringify(s) === JSON.stringify(createState({ starter: s.starter, options: { mode: s.mode } }));
 export const activeSeats = (s) => (s.winner ? [] : [s.turn]);
 export const legalMoves = (s, seat) => (activeSeats(s).includes(seat) ? movesFor(s) : []);
 export const prepare = (s, seat, move) => ({ ...move, seat });

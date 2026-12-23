@@ -1,10 +1,13 @@
 // Dots and Boxes rules (SPEC 4.3). Lines 0 to 19 are horizontal, five rows of
-// four; 20 to 39 are vertical, four rows of five.
+// four; 20 to 39 are vertical, four rows of five. In Treasure, three of the
+// boxes count for three each, and everyone can see which.
 
 import { pickOne } from '../../shell/rng.js';
 
 export const SIZE = 4;
 export const LINE_COUNT = 40;
+const TREASURES = 3;
+const WORTH = 3;
 const SEATS = ['host', 'guest'];
 const other = (seat) => (seat === 'host' ? 'guest' : 'host');
 
@@ -16,11 +19,25 @@ export const BOX_LINES = Array.from({ length: SIZE * SIZE }, (_, box) => {
 });
 export const LINE_BOXES = Array.from({ length: LINE_COUNT }, (_, line) => BOX_LINES.flatMap((lines, box) => (lines.includes(line) ? [box] : [])));
 
-export function createState({ starter }) {
-  return { starter, turn: starter, lines: Array(LINE_COUNT).fill(null), boxes: Array(SIZE * SIZE).fill(null), last: null, closed: 0 };
+function hide(random) {
+  const boxes = Array.from({ length: SIZE * SIZE }, (_, box) => box);
+  return Array.from({ length: TREASURES }, () => boxes.splice(Math.floor(random() * boxes.length), 1)[0]).sort((a, b) => a - b);
 }
 
-export const isValidState = (s) => !!s && SEATS.includes(s.starter) && JSON.stringify(s) === JSON.stringify(createState({ starter: s.starter }));
+export function createState({ starter, options = {}, random = Math.random }) {
+  return { ...(options.mode === 'treasure' && { mode: 'treasure', treasures: hide(random) }), starter, turn: starter, lines: Array(LINE_COUNT).fill(null), boxes: Array(SIZE * SIZE).fill(null), last: null, closed: 0 };
+}
+
+export function isValidState(s) {
+  if (!s || !SEATS.includes(s.starter)) return false;
+  const fresh = createState({ starter: s.starter, options: { mode: s.mode } });
+  if (fresh.treasures) {
+    const { treasures } = s;
+    if (!Array.isArray(treasures) || treasures.length !== TREASURES || !treasures.every((box, i) => Number.isInteger(box) && box < SIZE * SIZE && box > (i ? treasures[i - 1] : -1))) return false;
+    fresh.treasures = treasures;
+  }
+  return JSON.stringify(s) === JSON.stringify(fresh);
+}
 
 const isOver = (s) => !s.lines.includes(null);
 export const activeSeats = (s) => (isOver(s) ? [] : [s.turn]);
@@ -41,11 +58,12 @@ export function reduce(s, event) {
   return { ...s, lines, boxes, last: line, closed: closed.length, turn: closed.length ? seat : other(seat) };
 }
 
-export const countBoxes = (s, seat) => s.boxes.filter((owner) => owner === seat).length;
+export const worthOf = (treasures, box) => (treasures?.includes(box) ? WORTH : 1);
+export const countPoints = (s, seat) => s.boxes.reduce((sum, owner, box) => sum + (owner === seat ? worthOf(s.treasures, box) : 0), 0);
 
 export function result(s) {
   if (!isOver(s)) return null;
-  const [host, guest] = SEATS.map((seat) => countBoxes(s, seat));
+  const [host, guest] = SEATS.map((seat) => countPoints(s, seat));
   return { winner: host === guest ? 'draw' : host > guest ? 'host' : 'guest', detail: `${host}–${guest}` };
 }
 

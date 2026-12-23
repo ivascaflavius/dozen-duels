@@ -137,6 +137,11 @@ export class Session {
     return this.#begin(this.match.plan(this.random));
   }
 
+  // The rest of a match that's already won.
+  playOn() {
+    return this.#begin(this.leads && this.match.plan(this.random, { playOn: true }));
+  }
+
   // The same again, or with { format, gameId, options }.
   playAgain(choice) {
     return this.#begin(this.match.finished() && this.match.planAgain(choice, this.random));

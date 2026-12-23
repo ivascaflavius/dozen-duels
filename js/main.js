@@ -9,7 +9,7 @@ import { playSound, playMusic } from './shell/audio.js';
 import { getFriends, findFriend, rememberFriend, forgetFriend, pairKeyFor, pairRoom, pairRole } from './shell/friends.js';
 import { GAMES, CLASSIC, loadGame, loadDemo, isGame, isListed, stylesOf, cleanStyle } from './games/index.js';
 import { Match, openingStep } from './shell/match.js';
-import { FORMATS, PLAYLIST_MIN, PLAYLIST_MAX } from './shell/series.js';
+import { FORMATS, PLAYLIST_MIN } from './shell/series.js';
 import { createDemo } from './shell/demo.js';
 import { Session } from './shell/session.js';
 import { Link } from './shell/link.js';
@@ -72,23 +72,42 @@ function choices(label, options, current, onPick, signFor = (value) => CHOICE_SI
 
 // The styles of a game that has more than one. The last one used is kept.
 const styleNow = (gameId) => cleanStyle(gameId, getSettings().styles?.[gameId]);
-const styleField = (gameId, label = T.setup.style) => stylesOf(gameId) && [
-  choices(label, Object.fromEntries(stylesOf(gameId).map((mode) => [mode, T.styles[gameId][mode].name])), styleNow(gameId), (mode) => { changeSettings({ styles: { ...getSettings().styles, [gameId]: mode } }); render(); }, styleSign),
+const setStyle = (gameId, mode) => { changeSettings({ styles: { ...getSettings().styles, [gameId]: mode } }); render(); };
+const styleField = (gameId) => stylesOf(gameId) && [
+  choices(T.setup.style, Object.fromEntries(stylesOf(gameId).map((mode) => [mode, T.styles[gameId][mode].name])), styleNow(gameId), (mode) => setStyle(gameId, mode), styleSign),
   h('p', { class: 'note' }, T.styles[gameId][styleNow(gameId)].hint),
 ];
 
-const gameTiles = (current, onPick) => h('div', { class: 'tiles small-tiles' }, GAMES.map(({ id, type }) => h('button', {
-  class: `tile type-${type}${current === id ? ' on' : ''}`, type: 'button', 'aria-pressed': String(current === id), onclick: () => onPick(id),
-}, gameIcon(id), h('b', {}, T.games[id].name))));
+// `badge(id)` can add things to a tile, which marks it as picked.
+const gameTiles = (current, onPick, badge = () => null) => h('div', { class: 'tiles small-tiles' }, GAMES.map(({ id, type }) => {
+  const mark = badge(id);
+  const isOn = current === id || !!mark;
+  return h('button', { class: `tile type-${type}${isOn ? ' on' : ''}`, type: 'button', 'aria-pressed': String(isOn), onclick: () => onPick(id) }, gameIcon(id), h('b', {}, T.games[id].name), mark);
+}));
 
-// Tap a game to add it to the end, tap one in the list to take it off.
+// Tap a game to add it to the end, tap it again to take it off. The numbers
+// are the order they're played in.
 function playlistField(onChange) {
   const list = playlistNow();
-  return h('div', { class: 'field' }, fieldLabel('list', `${T.setup.playlist} (${list.length})`),
-    h('ol', { class: 'playlist' }, list.map((id, i) => h('li', {}, h('button', { type: 'button', class: 'chip', 'aria-label': T.setup.playlistRemove(i + 1, T.games[id].name), onclick: () => onChange(list.filter((_, n) => n !== i)) }, h('b', {}, String(i + 1)), T.games[id].name, h('span', { 'aria-hidden': 'true' }, '×'))))),
-    h('p', { class: 'note' }, list.length ? T.setup.playlistNote : T.setup.playlistEmpty(PLAYLIST_MIN, PLAYLIST_MAX)),
-    gameTiles(null, (id) => { if (list.length < PLAYLIST_MAX) onChange([...list, id]); }),
-    list.length > 0 && button('trash', T.setup.clear, () => onChange([]), 'quiet'));
+  const badge = (id) => {
+    const n = list.indexOf(id) + 1;
+    const isLast = n === list.length && n >= PLAYLIST_MIN;
+    return n > 0 && [h('span', { class: `badge${isLast ? ' double' : ''}` }, String(n)), isLast && h('small', { class: 'double-note' }, T.setup.double)];
+  };
+  return h('div', { class: 'field' },
+    h('div', { class: 'field-head' }, fieldLabel('list', T.setup.playlist(list.length)), h('button', { class: 'btn quiet', type: 'button', disabled: !list.length, onclick: () => onChange([]) }, labeled('trash', T.setup.clear))),
+    gameTiles(null, (id) => onChange(list.includes(id) ? list.filter((other) => other !== id) : [...list, id]), badge));
+}
+
+// One line for each game in the playlist that has a choice.
+function playlistStyles() {
+  const styled = playlistNow().filter(stylesOf);
+  return styled.length > 0 && h('div', { class: 'field' }, fieldLabel(null, T.setup.styles), h('div', { class: 'style-rows' }, styled.map((id) => {
+    const now = styleNow(id);
+    return h('div', { class: 'style-row' }, gameIcon(id), h('span', {}, T.games[id].name),
+      h('div', { class: 'choices', role: 'group', 'aria-label': T.setup.styleOf(T.games[id].name) }, stylesOf(id).map((mode) => h('button', { class: `choice${mode === now ? ' on' : ''}`, type: 'button', 'aria-pressed': String(mode === now), onclick: () => setStyle(id, mode) }, T.styles[id][mode].name))),
+      now !== CLASSIC && h('small', {}, T.styles[id][now].hint));
+  })));
 }
 
 function nameField(label, key, placeholder) {
@@ -110,7 +129,7 @@ function chosenMatch() {
   return { format, game: id, options: optionsFor(id), playlist: null };
 }
 const formatNow = () => (Object.hasOwn(FORMATS, getSettings().format) ? getSettings().format : 'quick5');
-const playlistNow = () => (Array.isArray(getSettings().playlist) ? getSettings().playlist : []).filter(isListed).slice(0, PLAYLIST_MAX);
+const playlistNow = () => [...new Set(Array.isArray(getSettings().playlist) ? getSettings().playlist : [])].filter(isListed);
 const optionsFor = (gameId, mode = styleNow(gameId)) => (stylesOf(gameId) ? { mode } : {});
 // Online, your own side is always "You", as it is against the computer.
 const shownNames = () => (online ? { ...session.match.names, [session.link.seat]: T.you } : session.match.names);
@@ -494,7 +513,7 @@ const SCREENS = {
       format === 'playlist' && playlistField((playlist) => change({ playlist })),
       single && h('div', { class: 'field' }, h('span', { class: 'field-label' }, T.setup.game), gameTiles(s.game, (game) => change({ game }))),
       single && h('p', { class: 'note' }, T.games[s.game].how),
-      single ? styleField(s.game) : format === 'playlist' && [...new Set(playlistNow())].map((id) => styleField(id, T.setup.styleOf(T.games[id].name))),
+      single ? styleField(s.game) : format === 'playlist' && playlistStyles(),
       setupMode === 'computer' && choices(T.setup.level, T.setup.levels, s.level, (level) => change({ level })),
       setupMode !== 'computer' && nameField(T.setup.yourName, 'name', 'Player'),
       setupMode === 'local' && nameField(T.setup.rivalName, 'rivalName', T.setup.rivalDefault),
@@ -583,7 +602,7 @@ function strip() {
     h('span', { class: 'dots-row', 'aria-hidden': 'true' }, Array.from({ length: match.games }, (_, i) => h('i', {
       class: `${results[i]?.winner || 'todo'}${i === now && !results[i] ? ' now' : ''}${i === match.games - 1 ? ' final' : ''}`,
     }))),
-    h('span', {}, T.series.gameOf(Math.min(match.round, match.games), match.games)), match.isFinal && h('b', {}, T.series.double),
+    h('span', {}, T.series.gameOf(Math.min(match.round, match.games), match.games)), (match.extra || match.isFinal) && h('b', {}, match.extra ? T.series.justForFun : T.series.double),
   ].filter(Boolean);
 }
 
@@ -696,8 +715,10 @@ function finalResult(match, link, end) {
     verdict(end.winner, titles),
     forfeitLine(end.forfeit),
     end.decider && h('p', {}, T.series.byDecider),
+    match.canPlayOn && h('p', {}, T.series.early(match.results().length, match.games)),
+    match.extra && !end.forfeit && h('p', {}, T.series.playedOn(outcome.winner !== 'draw' && nameOf(outcome.winner))),
     // This game's own score comes first; the running count stays in the background.
-    !match.isSeries && !end.forfeit && outcome.detail && h('p', { class: 'headline' }, `${T.result.detail[match.gameId]}: ${outcome.detail}`),
+    !match.isSeries && !end.forfeit && outcome.detail && h('p', { class: 'headline' }, `${T.result.detail[helpKey(match.gameId, match.state.mode)] || T.result.detail[match.gameId]}: ${outcome.detail}`),
     match.isSeries ? scoreboard(match.score()) : scoreboard(totals, T.game.gamesWon(totals.draw)),
     match.isSeries && h('ol', { class: 'summary' }, match.results().map(({ gameId, winner }) => h('li', {}, gameIcon(gameId), h('span', {}, T.games[gameId].name), h('b', {}, winner === 'draw' ? T.series.drawn : nameOf(winner))))),
     match.isSeries && totals.host + totals.guest > 1 && h('p', { class: 'note' }, T.series.matches(nameOf('host'), totals.host, totals.guest, nameOf('guest'))),
@@ -706,6 +727,7 @@ function finalResult(match, link, end) {
     !gone && link?.opponentWantsRematch && h('p', { class: 'note' }, T.result.wantsRematch(opponent)),
     canReact() && reactions.row(),
     !gone && !match.daily && session.leads && button('again', T.result.rematch, () => session.playAgain(), 'primary'),
+    !gone && session.leads && match.canPlayOn && button('play', T.series.playOn(match.gamesLeft), () => session.playOn()),
     !gone && session.leads && !match.isSeries && button('games', T.result.another, () => openDialog('pick')),
     !gone && !session.leads && (askedRematch ? h('p', { class: 'note' }, T.result.asked) : button('again', T.result.askRematch, () => { askedRematch = true; link.requestRematch(); render(); }, 'primary')),
     button('home', T.result.menu, leaveMatch, 'quiet'),
@@ -841,11 +863,9 @@ function render({ dialogs: redrawDialog = true } = {}) {
     const page = name === 'menu' ? SCREENS.menu() : pinned(SCREENS[name]());
     // The same page redrawn stays where it was scrolled to.
     const top = shownPage === name ? scroller(app)?.scrollTop || 0 : 0;
-    const listed = app.querySelectorAll('.chip').length;
     app.replaceChildren(page);
     if (name === 'menu') logo.begin();
     scroller(app).scrollTop = top;
-    if (shownPage === name && page.querySelectorAll('.chip').length > listed) page.querySelector('.playlist').scrollLeft = 9999;
     shownPage = name;
   }
   if (redrawDialog) drawDialog();
