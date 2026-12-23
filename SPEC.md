@@ -1,6 +1,6 @@
 # Dozen Duels: specification
 
-Status: stages 1 and 2 are built and awaiting their tests on real phones (see 8). Last updated 2026-12-23.
+Status: stages 1 to 5 are built, and stage 5 awaits its tests on real phones (see 8). Last updated 2026-12-23.
 
 **†** marks a detail chosen as a sensible default rather than discussed one by one. Change any of them freely, ideally before the game in question is built.
 
@@ -84,9 +84,9 @@ The computer bans and chooses at random from what's allowed. It never skips its 
 ### 3.5 Leaving and pausing
 
 - If a connection drops, the other player sees a 45-second countdown. After that they can keep waiting or claim the match.†
-- Pausing online pauses both players, and the other side sees why. Shooting Gallery can't be paused.
+- Pausing online pauses both players, and the other side sees why. A round of Shooting Gallery can't be paused, but the time between rounds can.
 - Quitting deliberately counts as losing the match.†
-- **Undo** is available against the computer only. It takes back your last move and the computer's reply, but never a die roll, a flipped card, a drawn tile, a shot or a throw, since those reveal something or test skill.†
+- **Undo** is available against the computer only. It takes back your last move and the computer's reply, but never a die roll, a flipped card, a drawn tile, a shot or a throw, since those reveal something or test skill.† So it's offered in Tic-Tac-Toe, Four in a Row, Dots and Boxes, Nine Men's Morris, Reversi and Checkers. Not in the daily challenge, nor once a game is over.
 
 ### 3.6 Rock Paper Scissors
 
@@ -202,7 +202,7 @@ Computer levels follow one pattern: **Easy** makes obvious mistakes, **Normal** 
 - **Computer:** picks a target and misses by a random amount that shrinks with difficulty.
 
 ### 4.12 Shooting Gallery
-- 30 seconds. Tap moving targets to hit them. Highest score wins; equal is a draw.
+- Players take turns at the same stall, four rounds each.† A round is six shots in eight seconds,† after a short "Ready?". Tap moving targets to hit them. Highest score wins; equal is a draw.
 - Starting values:†
 
 | Target | Points | Behavior |
@@ -212,11 +212,13 @@ Computer levels follow one pattern: **Easy** makes obvious mistakes, **Normal** 
 | Gold star | 50 | Rare, very quick |
 | Decoy (duckling) | −20 | Looks friendly; leave it alone |
 
-- Six shots, then a one-second reload by tapping the ammo bar.† A score can't go below zero.†
-- **Online:** once both have finished with the quick help, both play at once after a shared countdown, with identical targets from the same seed. Each phone scores its own player and sends the result.
-- **Same phone:** players go one after the other. The second gets the same values, speeds and timing on different paths, so it's fair but not a preview.
-- Leaving the app doesn't stop the clock.† If the page is reloaded, the run goes on but the points so far are lost.
-- **Computer:** simulated with a reaction time and a hit chance for each target.
+- A round ends with the sixth shot or when time is up. Then you watch the other player's round while your own shots are loaded again. A score can't go below zero.†
+- **Watching:** the same in every mode. You see the other player's targets, every hit and every miss as they happen.
+- **Fair rounds:** in each round, whoever shoots second gets targets with the same values, speeds and timing on different paths, so it's fair but not a preview.
+- Each round starts when its player taps Start, which leaves time to hand over a shared phone. Out of time, it starts by itself.
+- **Online:** both phones work out the targets from the same seed. The shooter's phone judges the aim and sends each shot.
+- Leaving the app or reloading the page doesn't stop the clock.† Points already scored are kept.
+- **Computer:** a time between shots and a hit chance for each target. It shoots its round live.
 - Use original art and this name. Nothing should resemble Nintendo's Duck Hunt.
 
 ### Names
@@ -234,8 +236,11 @@ Use the generic names above. Avoid Connect Four, Battleship, Othello and Duck Hu
 
 ```
 index.html  style.css
+manifest.webmanifest  icons/   what installing needs
+sw.js                offline copy of every file
 js/
   main.js            startup, menus, dialogs
+  extras.js          daily challenge, records, backup and install screens
   text.js            all wording
   version.js         bump when messages, events or states change shape
   shell/
@@ -251,6 +256,9 @@ js/
     messages.js      checks everything received
     network.js       the only file that talks to Trystero
     diagnostics.js   connection details
+    records.js  daily.js  backup.js   what's kept after a match
+    updates.js       installing, and moving to a newer version
+    audio.js  music.js   sounds and tunes, made in the browser
     navigation.js    the back button
     phone.js         keeping the screen awake, preventing accidents
     throw.js         Rock Paper Scissors, for the shell and for games (pure)
@@ -288,6 +296,8 @@ export default {
   decisionSeconds(state, seat), // optional; 30 if missing, no limit if null
   runsOn(state, seat),       // optional; true while nothing may pause this player
   chooseAiMove(view, seat, level, random),
+  computerWait(view, seat, level), // optional; for games against the clock
+  canUndo(event),            // optional; true if taking this move back gives nothing away
 
   // Screen
   mount(root, { onMove, playSound, settings }),   // -> { update(view, { canAct, names }), destroy() }
@@ -390,6 +400,7 @@ All 12 games should feel like pieces from the same box: warm wood boards, chunky
 - **Light and dark themes:** a daylight table and an evening one.† The default follows the phone's setting.†
 - **Drawing:** SVG and CSS for board games, canvas for Darts and Shooting Gallery. Wood grain is drawn in code or as small repeating images, not large photos.
 - **Motion:** pieces slide, drop and flip with a little weight. Most animations last under 400 ms and never hold up the next move.† With reduced motion on, they become simple fades.
+- Every button and choice has a small icon beside its words, never instead of them. They're drawn in `icons.js` in the color of the text.
 - Darts looks like a painted board, and Shooting Gallery like a wooden fairground stall.
 
 ### 5.10 Sound and music
@@ -397,7 +408,7 @@ All 12 games should feel like pieces from the same box: warm wood boards, chunky
 - **Generated in the browser,** as in Ladders & Fangs. No audio files to download.
 - **Shared effects:** tap, place, slide, capture, invalid move, your turn, win, lose, draw. Wooden knocks and clacks, to match the look.
 - **Signature effects,** a few per game where they help: a dart's thud, a splash and a hit in Sea Battle, dice, a can being knocked over.
-- **Music:** one calm track for the menu and one per game type.† It gets slightly livelier in a double-points final game.†
+- **Music:** one calm track for the menu and one per game type.† It gets slightly livelier in a double-points final game.† Each is a loop of chords on a marimba, with a few written phrases to choose from, so it never repeats exactly. Where the browser allows it, it plays alongside the player's own music.
 - **Controls:** separate volume for effects and music, plus one mute button that's always reachable from the pause menu. Defaults: effects 80%, music 40%.†
 - Audio starts after the first tap, because browsers require it, and stops whenever the app is hidden.
 - Nothing is communicated by sound alone.
@@ -437,7 +448,7 @@ A web page can't block Back completely, and Chrome can ignore history entries ad
 - Keep important swipes away from the screen edges, where phones use them to go back. This matters most for Darts.
 - Keep the screen awake during a match where the browser supports it, and ask again when the player returns. Release it on menus.
 - Respect notches and rounded corners.
-- Shooting Gallery is the exception to pausing: its 30 seconds keep running if a player leaves or presses Back.
+- Shooting Gallery is the exception to pausing: a round's eight seconds keep running if a player leaves or presses Back. The match then pauses once the round is over, if they asked for that.
 
 **iPhone limits**
 - Web apps can't reliably vibrate, so vibration is only ever an extra.
@@ -445,11 +456,12 @@ A web page can't block Back completely, and Chrome can ignore history entries ad
 
 ### 5.13 Installing and updating
 
-- Installable, with its own icon, name, splash color and full-screen display, locked to portrait where supported.
-- On Android, offer an Install button when the browser allows it. On iPhone, show short "Add to Home Screen" steps instead. Offer it after a finished match, not on the first visit.†
+- Installable, with its own icon, name, splash color, and no browser bars, locked to portrait where supported.
+- On Android, offer an Install button when the browser allows it. On iPhone, show short "Add to Home Screen" steps instead. Offer it on the menu after a finished match, not on the first visit.† "Not now" hides it there, and Settings keeps it.
 - The service worker stores every game, so all of them work offline against the computer or on the same phone. Online options show a clear message when there's no connection.
-- **An update never interrupts a match.** It downloads in the background and is applied from the main menu.
-- Look for an update before hosting or joining, since both players need the same version.
+- **An update never interrupts a match.** It downloads in the background as a whole new copy, and an Update button on the main menu switches to it. Files of two versions never mix.
+- Look for an update before hosting or joining, since both players need the same version. If there is one, the page reloads into it and carries on by itself. After four seconds without an answer it goes ahead anyway.†
+- Publishing stamps every build, so there's nothing to remember. Local copies skip the offline copy, unless `?sw` is added to the address.
 - Installation and saved files are limited to `/dozen-duels/`, so they never affect Ladders & Fangs.
 
 ### 5.14 Publishing and diagnosing problems
@@ -477,7 +489,7 @@ Anyone should be able to start a game they've never played after a few seconds o
 
 ## 6. Screens
 
-1. **Menu:** Play online, Same phone, Computer, Continue match, recent friends, How to play, Records, Settings
+1. **Menu:** Host, Join, Same phone, Computer, Continue match, recent friends, Daily, Records, How to play, Settings
 2. **Set up:** format, difficulty or names, game options
 3. **Connect:** show the room code and QR code, enter a code, or wait for a recent friend
 4. **Ban:** all 12 games as tiles, with Confirm and Skip
@@ -494,9 +506,9 @@ A single game skips 4, 5 and 9. Full Dozen and Playlist skip 4, and Playlist als
 ## 7. Replay features
 
 **Version one**
-- **Friend record:** lifetime match score against each online opponent, plus best and worst games. Kept on each phone and matched by player ID. Computer results are kept separately; same-phone results aren't recorded.†
-- **Daily challenge:** the same three games and setups for everyone, against the Normal computer, with a result to share as text. The first finished attempt counts.†
-- **Backup:** Safari can delete a website's saved data after about a week without a visit if it isn't installed, and clearing browser data always does. Records offers a backup to copy or save as a file, and a way to restore it. Restoring merges rather than overwrites.† The backup contains the player ID and pair keys, so the screen says to keep it private.
+- **Friend record:** lifetime match score against each online opponent, plus best and worst games. Kept on each phone and matched by player ID. Computer results are kept separately; same-phone results aren't recorded.† A single game counts as one match, and so does a whole series. A game someone walked out of counts for the match only. The latest 5,000 results are kept.†
+- **Daily challenge:** the same three games and setups for everyone, against the Normal computer, with a result to share as text. The first finished attempt counts.† It's made from the date alone, so it needs no server: three games of different types, in the player's own calendar day. The same moves also meet the same dice and the same replies. An unfinished one can be continued until midnight, and it can be replayed for fun.
+- **Backup:** Safari can delete a website's saved data after about a week without a visit if it isn't installed, and clearing browser data always does. Records offers a backup to copy or save as a file, and a way to restore it. Restoring merges rather than overwrites.† Friends come back too, if the phone hasn't met anyone new since. The backup contains the player ID and pair keys, so the screen says to keep it private.
 - **Reactions** and quick rematch.
 
 **Later, if the core is fun:** twist cards, one wager per match, computer characters with a boss run through all 12, unlockable themes, and more games. Shuffleboard and Penalty Shootout are first in line, followed by Bowling.
@@ -518,7 +530,11 @@ A single game skips 4, 5 and 9. Full Dozen and Playlist skip 4, and Playlist als
 
 **Stage 3 so far:** everything in its row is built, including quick help, which moved here from stage 5 because these are the games people are least likely to know. In simulated matches Hard beat Easy 20 out of 20 times in Reversi, Checkers and Nine Men's Morris, and 394 out of 600 (66%) in Dominoes, where the draw matters a lot. Whole matches were played in a browser: a Quick 5 with bans and a Ten against the computer, a playlist on one phone, and a playlist online between two windows. The author judged it good, and connected two real phones.
 
-**Stage 4 so far:** everything in its row is built. Both games were played in a browser against the computer and on one phone, and Shooting Gallery online between two windows. Automated tests play 20 whole Full Dozens, and the final of one was played in the browser. On average the computer scores 123, 152 and 258 at Darts, and 79, 243 and 465 at Shooting Gallery, from Easy to Hard. A frame takes about 1 to 3 ms to draw on a computer. How both games feel, their frame rate and their sounds still have to be checked on real phones, and the values marked † tuned there.
+**Stage 4 so far:** everything in its row is built. Both games were played in a browser against the computer and on one phone, and Shooting Gallery online between two windows. Automated tests play 20 whole Full Dozens, and the final of one was played in the browser. On average the computer scores 123, 152 and 258 at Darts, and 98, 250 and 397 at Shooting Gallery, from Easy to Hard. A frame takes about 1 to 3 ms to draw on a computer. How both games feel, their frame rate and their sounds still have to be checked on real phones, and the values marked † tuned there.
+
+**Stage 5 so far:** everything in its row is built. In a separate Chrome, the game opened and all 12 games loaded with the server switched off. An update arriving during a match waited for the menu, and hosting picked one up by itself. Chrome reported nothing that would stop it being installed. Installing on real phones, the iPhone steps, how the music sounds and a first match by someone new are still to be checked.
+
+**Changed after trying it:** Shooting Gallery began as one 30-second run each, with both shooting at once online. Nobody could see what the other did, and on one phone the second player sat and waited, so it became short rounds where you watch each other. Buttons and choices also got icons. After a single game, the running count of games won sat right under "It's a draw" and read like the result. The game's own score now comes first and the count is labeled "Games won".
 
 **What we learned about connecting (December 2026):**
 - Browsers hide a phone's local address behind a temporary name. On the network tested, a name more than about two minutes old could no longer be found, and going through the router's public address failed too. So each connection now runs in a hidden frame of its own, which gets a fresh name.

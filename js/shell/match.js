@@ -14,14 +14,16 @@
 import { GameLog, other } from './sync.js';
 import { GAMES, getGame } from '../games/index.js';
 import { randomText } from './rng.js';
+import { dailyRandom, isDay } from './daily.js';
 import { FORMATS, standing, nextChooser, availableGames, pointsFor, hasBans } from './series.js';
 
 // Carried from step to step and saved. `gameNumber` counts steps.
 // `gameId` is what runs in this step, `pick` the game chosen for the next.
 // `bans` lists the games ruled out, `playlist` the games in order for that format.
+// `daily` is the date, if this is a daily challenge.
 // `tally` counts earlier games (single) or earlier matches (series).
 const FIELDS = ['id', 'mode', 'format', 'level', 'names', 'tally', 'gameNumber', 'kind', 'gameId', 'starter', 'options',
-  'firstStarter', 'firstChooser', 'chooser', 'pick', 'history', 'bans', 'playlist'];
+  'firstStarter', 'firstChooser', 'chooser', 'pick', 'history', 'bans', 'playlist', 'daily'];
 
 const toss = (random) => (random() < 0.5 ? 'host' : 'guest');
 
@@ -40,9 +42,10 @@ export class Match {
   }
 
   // The first step. Its code, from openingStep(), must be loaded.
-  static create({ mode, format = 'single', gameId = null, playlist = null, level = null, options = {}, names, random = Math.random }) {
-    const setup = { id: randomText(16), mode, format, level, names, tally: { host: 0, guest: 0, draw: 0 }, gameNumber: 0 };
-    return Match.start(Match.#opening(setup, { gameId, options, playlist, starter: toss(random) }, random), random);
+  static create({ mode, format = 'single', gameId = null, playlist = null, level = null, options = {}, names, daily = null, random = Math.random }) {
+    const luck = daily ? dailyRandom(daily, 'opening') : random;
+    const setup = { id: randomText(16), mode, format, level, names, daily, tally: { host: 0, guest: 0, draw: 0 }, gameNumber: 0 };
+    return Match.start(Match.#opening(setup, { gameId, options, playlist, starter: toss(luck) }, luck), random);
   }
 
   static #opening(setup, { gameId, options, playlist, starter }, random) {
@@ -63,7 +66,8 @@ export class Match {
       decider: () => ({ target: 2 }),
       game: () => ({ ...setup.options, samePhone: setup.mode === 'local' }),
     }[setup.kind]();
-    return new Match(setup, new GameLog(rules, rules.createState({ starter: setup.starter, options, random })));
+    const luck = setup.daily ? dailyRandom(setup.daily, `start ${setup.gameNumber}`) : random;
+    return new Match(setup, new GameLog(rules, rules.createState({ starter: setup.starter, options, random: luck })));
   }
 
   get rules() { return this.log.rules; }
@@ -94,6 +98,23 @@ export class Match {
     const { winner } = standing(this.results(), this.games);
     if (this.kind === 'game' && outcome && winner && !gaveUp(outcome.forfeit)) return { winner };
     return forfeit ? { winner: other(forfeit.seat), forfeit } : null;
+  }
+
+  // How far undoing would go back: this seat's last move and all that came
+  // after it. Null if there's nothing, or if something in there gave away a
+  // secret, was luck, or was a test of skill.
+  undoPoint(seat) {
+    const { entries } = this.log;
+    const index = entries.findLastIndex((entry) => entry.seat === seat);
+    if (index < 0 || this.daily || this.log.outcome()) return null;
+    return entries.slice(index).every(({ event }) => this.rules.canUndo?.(event)) ? index : null;
+  }
+
+  undo(seat) {
+    const index = this.undoPoint(seat);
+    if (index === null) return false;
+    this.log = GameLog.replay(this.rules, this.log.initial, this.log.entries.slice(0, index));
+    return true;
   }
 
   // Points in a series; otherwise games won.
@@ -133,6 +154,7 @@ export class Match {
     // What follows once the next game is known. It will be number `index`, from 0.
     const lead = (picked, index) => {
       if (index < this.games - 1) return game(picked, index % 2 ? other(this.firstStarter) : this.firstStarter);
+      if (this.daily) return game(picked, toss(dailyRandom(this.daily, 'final')));
       if (this.mode === 'local') return game(picked, toss(random)); // no passing back and forth for this
       return { ...setup, kind: 'starter', gameId: 'throw', starter: this.chooser || this.firstStarter, pick: picked };
     };
@@ -152,7 +174,7 @@ export class Match {
   planAgain({ format = this.format, gameId = this.gameId, options = this.options, playlist = this.playlist } = {}, random = Math.random) {
     // Wins only add up between matches of the same kind.
     const same = (format === 'single') === !this.isSeries;
-    const setup = { ...this.#fields(), format, tally: same ? this.totals() : { host: 0, guest: 0, draw: 0 } };
+    const setup = { ...this.#fields(), daily: null, format, tally: same ? this.totals() : { host: 0, guest: 0, draw: 0 } };
     return Match.#opening(setup, { gameId, options, playlist, starter: other(this.firstStarter) }, random);
   }
 
@@ -168,7 +190,8 @@ export class Match {
       const rules = getGame(snapshot.gameId);
       const isGame = GAMES.some((g) => g.id === snapshot.gameId);
       const fits = { game: isGame, ban: snapshot.gameId === 'ban', choose: snapshot.gameId === 'choose', starter: snapshot.gameId === 'throw' && !!snapshot.pick, decider: snapshot.gameId === 'throw' };
-      const { format, kind, history, playlist } = snapshot;
+      const { format, kind, history, playlist, daily } = snapshot;
+      if (daily && (!isDay(daily) || format !== 'playlist')) return null;
       if (!rules || !fits[kind] || (format === 'single' && kind !== 'game') || (format === 'playlist') !== !!playlist) return null;
       if (playlist && (kind === 'choose' || kind === 'ban' || (kind === 'game' && playlist[history.length] !== snapshot.gameId))) return null;
       if (kind === 'ban' && (history.length || !FORMATS[format].bans)) return null;

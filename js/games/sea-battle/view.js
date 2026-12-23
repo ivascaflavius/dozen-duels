@@ -1,4 +1,5 @@
 import { h } from '../../shell/dom.js';
+import { labeled } from '../../shell/icons.js';
 import { T } from '../../text.js';
 import { SIZE, FLEET, shipCells, fleetCells, randomLayout } from './rules.js';
 
@@ -47,8 +48,8 @@ function placement(area, onMove) {
   const ships = FLEET.map((length, i) => h('button', { class: 'ship', type: 'button', 'aria-label': text.ship(length), onclick: (e) => { if (e.detail === 0) turn(i); } }));
   const grid = h('div', { class: 'sea mine placing' }, ships);
   const hint = h('p', { class: 'hint', 'aria-live': 'polite' });
-  const shuffle = h('button', { class: 'btn', type: 'button', onclick: () => { layout = randomLayout(Math.random); draw(); } }, text.shuffle);
-  const ready = h('button', { class: 'btn primary', type: 'button', onclick: () => onMove({ type: 'place', ships: layout }) }, text.ready);
+  const shuffle = h('button', { class: 'btn', type: 'button', onclick: () => { layout = randomLayout(Math.random); draw(); } }, labeled('shuffle', text.shuffle));
+  const ready = h('button', { class: 'btn primary', type: 'button', onclick: () => onMove({ type: 'place', ships: layout }) }, labeled('check', text.ready));
   area.append(hint, grid, h('div', { class: 'row' }, shuffle, ready));
 
   const withShip = (i, ship) => layout.map((old, j) => (j === i ? ship : old));

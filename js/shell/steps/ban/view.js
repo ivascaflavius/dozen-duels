@@ -1,5 +1,5 @@
 import { h } from '../../dom.js';
-import { gameIcon } from '../../icons.js';
+import { gameIcon, labeled } from '../../icons.js';
 import { GAMES } from '../../../games/index.js';
 import { T } from '../../../text.js';
 
@@ -28,8 +28,8 @@ export function mount(root, { onMove }) {
       h('div', { class: 'tiles small-tiles' }, GAMES.map(tile)),
       canAct
         ? h('div', { class: 'row' },
-          h('button', { class: 'btn', type: 'button', onclick: () => onMove({ type: 'ban', gameId: SKIP }) }, text.skip),
-          h('button', { class: 'btn primary', type: 'button', disabled: !chosen, onclick: () => onMove({ type: 'ban', gameId: chosen }) }, text.confirm))
+          h('button', { class: 'btn', type: 'button', onclick: () => onMove({ type: 'ban', gameId: SKIP }) }, labeled('skip', text.skip)),
+          h('button', { class: 'btn primary', type: 'button', disabled: !chosen, onclick: () => onMove({ type: 'ban', gameId: chosen }) }, labeled('ban', text.confirm)))
         : h('p', { class: 'hint big-hint', 'aria-live': 'polite' }, view.done ? `${said('host')} ${said('guest')}` : mine ? text.waiting : ''),
     );
   }

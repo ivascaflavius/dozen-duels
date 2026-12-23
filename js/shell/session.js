@@ -6,6 +6,7 @@
 import { Countdown } from './timer.js';
 import { Match } from './match.js';
 import { loadGame } from '../games/index.js';
+import { dailyRandom } from './daily.js';
 
 const COMPUTER = 'guest';
 const COMPUTER_PAUSE_MS = 700;
@@ -39,7 +40,11 @@ export class Session {
 
   // Nothing should move while either player is away.
   // A run against the clock, which nothing may interrupt.
-  get runsOn() { return !!this.viewer && !!this.match?.rules.runsOn?.(this.match.state, this.viewer) && !this.outcome; }
+  get runsOn() {
+    const { state, rules } = this.match || {};
+    if (!this.viewer || !rules?.runsOn || this.outcome) return false;
+    return rules.runsOn(state, this.viewer) || (this.mode === 'computer' && rules.runsOn(state, COMPUTER));
+  }
 
   get stopped() { return !this.runsOn && this.isHeld; }
 
@@ -55,6 +60,24 @@ export class Session {
 
   act(move, auto = false) {
     return this.canAct() && this.#play(this.viewer, move, auto);
+  }
+
+  // Against the computer only.
+  get undoable() { return this.mode === 'computer' && !!this.match.rules.canUndo && !this.match.daily; }
+
+  get canUndo() { return this.undoable && !this.stopped && this.match.undoPoint(this.viewer) !== null; }
+
+  undo() {
+    if (!this.canUndo || !this.match.undo(this.viewer)) return;
+    this.undone = (this.undone || 0) + 1; // the board is drawn afresh
+    this.update();
+  }
+
+  // In a daily challenge the same move always has the same luck and the same
+  // reply, for everyone.
+  luckFor(seat, what) {
+    const { daily, gameNumber, log } = this.match;
+    return daily ? dailyRandom(daily, `${gameNumber} ${what} ${seat} ${log.counts[seat]}`) : this.random;
   }
 
   setPaused(paused) {
@@ -168,7 +191,7 @@ export class Session {
 
   #play(seat, move, auto) {
     const { log, rules } = this.match;
-    const entry = log.play(seat, rules.prepare(log.state, seat, move, this.random), auto);
+    const entry = log.play(seat, rules.prepare(log.state, seat, move, this.luckFor(seat, 'luck')), auto);
     if (!entry) return false;
     this.link?.sendEntry(entry);
     this.update();
@@ -203,11 +226,14 @@ export class Session {
   #runComputer() {
     clearTimeout(this.computerTimer);
     if (this.stopped || !this.match.log.activeSeats().includes(COMPUTER)) return;
+    const { rules: game, state: now } = this.match;
+    // A game against the clock knows when the computer's next move is due.
+    const wait = game.computerWait ? game.computerWait(game.viewFor(now, COMPUTER), COMPUTER, this.match.level) : (game.computerPause ?? COMPUTER_PAUSE_MS) + this.random() * 500;
     this.computerTimer = setTimeout(() => {
       const { rules, state, level } = this.match;
       if (this.closed || this.stopped) return;
-      this.#play(COMPUTER, rules.chooseAiMove(rules.viewFor(state, COMPUTER), COMPUTER, level, this.random), false);
-    }, (this.match.rules.computerPause ?? COMPUTER_PAUSE_MS) + this.random() * 500);
+      this.#play(COMPUTER, rules.chooseAiMove(rules.viewFor(state, COMPUTER), COMPUTER, level, this.luckFor(COMPUTER, 'choice')), false);
+    }, wait);
   }
 
   // ---- turn timer: each phone only runs its own player's clock

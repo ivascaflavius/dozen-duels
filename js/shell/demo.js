@@ -24,7 +24,7 @@ const names = { host: T.you, guest: T.setup.rivalDefault };
 
 const FINGER = '<svg viewBox="0 0 40 52"><path d="M15 5a4.500 4.500 0 0 1 9 0v17l9.500 2.500c3 .8 4.500 3 4 6L35 44c-.6 4-3 6-7 6H18c-3 0-5-1-6.500-3.500L3 33c-1.500-2.500 1.500-5.500 4.500-4L15 34z" fill="#fff6e4" stroke="#3f2614" stroke-width="2.500" stroke-linejoin="round"/></svg>';
 
-function stage(rules, scale, settings = {}) {
+function stage(rules, scale, settings = {}, onMove = () => {}) {
   const root = h('div', { class: 'demo-board', style: `width:${WIDTH}px;height:${HEIGHT}px;transform:scale(${scale})` });
   const box = h('div', { class: 'demo-stage', style: `width:${WIDTH * scale}px;height:${HEIGHT * scale}px`, 'aria-hidden': 'true', inert: true }, root);
   let view = null;
@@ -33,7 +33,7 @@ function stage(rules, scale, settings = {}) {
     root,
     reset() {
       view?.destroy();
-      view = rules.mount(root, { onMove() {}, playSound() {}, settings });
+      view = rules.mount(root, { onMove, playSound() {}, settings });
     },
     show(state) {
       const canAct = !rules.result(state) && rules.activeSeats(state).includes(VIEWER);
@@ -66,7 +66,13 @@ function stills(rules, demo) {
 
 function film(rules, demo) {
   const scale = Math.min(0.68, (innerHeight * 0.42) / HEIGHT);
-  const s = stage(rules, scale);
+  let state = null;
+  // A game played for real, not from a script, makes its own moves.
+  const s = stage(rules, scale, {}, (move) => {
+    if (!demo.live || !live) return;
+    state = rules.reduce(state, { ...move, seat: VIEWER });
+    s.show(state);
+  });
   const finger = drawing(FINGER, 'finger');
   s.box.append(finger);
   const el = h('div', { class: 'demo' }, s.box);
@@ -114,7 +120,7 @@ function film(rules, demo) {
   async function run() {
     while (live) {
       s.reset();
-      let state = demo.start(rules);
+      state = demo.start(rules);
       s.show(state);
       finger.classList.remove('on');
       const start = s.box.getBoundingClientRect();

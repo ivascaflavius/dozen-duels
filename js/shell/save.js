@@ -4,6 +4,7 @@
 
 import { cleanName, parseSnapshot, cleanPlaylist } from './messages.js';
 import { randomText } from './rng.js';
+import { isDay } from './daily.js';
 
 const PREFIX = 'dozenDuels.';
 
@@ -25,7 +26,7 @@ export function write(key, value) {
 }
 
 // ---- settings
-const DEFAULTS = { name: '', rivalName: '', theme: 'auto', timer: false, level: 'normal', format: 'quick5', game: 'tic-tac-toe', mode: 'vanishing', volume: 80, muted: false, help: 'first', helped: [], playlist: [] };
+const DEFAULTS = { name: '', rivalName: '', theme: 'auto', timer: false, level: 'normal', format: 'quick5', game: 'tic-tac-toe', mode: 'vanishing', volume: 80, music: 40, muted: false, help: 'first', helped: [], playlist: [], finished: false, installLater: false };
 let settings = { ...DEFAULTS, ...read('settings.v1') };
 
 export const getSettings = () => settings;
@@ -45,7 +46,8 @@ export function myself() {
   return { id, name: cleanName(settings.name) };
 }
 
-// ---- unfinished matches: 'local' (also the computer) and 'online'
+// ---- unfinished matches: 'local' (also the computer), 'today' (the daily
+// challenge) and 'online'
 // local:  { match }
 // online: { role, code | null, friendId | null, opponentId, format, game, options, over, match | null }
 export function saveSlot(slot, value) {
@@ -58,8 +60,8 @@ export function loadSlot(slot) {
   if (saved.match) {
     const clean = parseSnapshot(saved.match);
     if (!clean) return null;
-    saved.match = { ...clean, mode: saved.match.mode, level: saved.match.level };
+    saved.match = { ...clean, mode: saved.match.mode, level: saved.match.level, daily: isDay(saved.match.daily) ? saved.match.daily : null };
   }
   saved.playlist = cleanPlaylist(saved.playlist);
-  return slot === 'local' && !saved.match ? null : saved;
+  return slot !== 'online' && !saved.match ? null : saved;
 }

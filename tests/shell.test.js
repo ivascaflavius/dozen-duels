@@ -83,16 +83,15 @@ test('quick help holds the game, the computer and the cover until it is read', (
 
 test('a run against the clock starts paused if need be, but then nothing stops it', async () => {
   await loadGame('shooting-gallery');
-  const s = session('computer', 'shooting-gallery');
+  let s;
+  do { s?.close(); s = session('computer', 'shooting-gallery'); } while (s.match.starter !== 'host'); // drawn by lot
   s.setPaused(true);
   assert.deepEqual([s.paused, s.canAct()], [true, false]);
   s.setPaused(false);
-  assert.ok(s.act({ type: 'ready' }));
-  s.match.log.play('guest', { type: 'ready', seat: 'guest' });
   assert.ok(s.act({ type: 'start', at: 1 }));
   s.setPaused(true);
   assert.deepEqual([s.paused, s.runsOn, s.canAct()], [false, true, true]);
-  assert.ok(s.act({ type: 'score', score: 0, hits: { can: 0, bottle: 0, star: 0, duck: 0 } }));
+  assert.ok(s.act({ type: 'done' }));
   s.setPaused(true);
   assert.equal(s.paused, true);
   s.close();
@@ -179,4 +178,16 @@ test('storage and room names never clash with Ladders & Fangs', () => {
 
 test('two friends always agree on who hosts', () => {
   assert.deepEqual([pairRole('a', 'b'), pairRole('b', 'a')], ['host', 'guest']);
+});
+
+test('every icon asked for exists', async () => {
+  const { readdirSync, readFileSync } = await import('node:fs');
+  const { isSign } = await import('../js/shell/icons.js');
+  const files = readdirSync('js', { recursive: true }).filter((f) => f.endsWith('.js')).map((f) => readFileSync(`js/${f}`, 'utf8'));
+  const main = readFileSync('js/main.js', 'utf8');
+  const names = files.flatMap((code) => [...code.matchAll(/(?:labeled|sign|button|fieldLabel)\('(\w+)'/g)].map((m) => m[1]));
+  const choices = main.match(/CHOICE_SIGNS = \{([^}]*)\}/)[1];
+  names.push(...[...choices.matchAll(/: '(\w+)'/g)].map((m) => m[1]));
+  assert.ok(names.length > 60, `${names.length} found`);
+  assert.deepEqual(names.filter((name) => !isSign(name)), []);
 });

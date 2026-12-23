@@ -1,4 +1,5 @@
 import { h, drawing } from '../../shell/dom.js';
+import { labeled } from '../../shell/icons.js';
 import { T } from '../../text.js';
 import { TILES, plays, ends } from './rules.js';
 import { layOut, frame } from './layout.js';
@@ -86,7 +87,7 @@ export function mount(root, { onMove }) {
       class: `domino${tile === chosen ? ' chosen' : ''}${options(tile).length ? ' fits' : ''}`, type: 'button', disabled: !options(tile).length, 'data-tile': tile,
       'aria-label': text.tile(...TILES[tile]), 'aria-pressed': String(tile === chosen), onclick: () => pick(tile),
     }, upright(tile))));
-    draw.textContent = text.draw(view.stock);
+    draw.replaceChildren(...labeled('add', text.draw(view.stock)));
     draw.classList.toggle('away', !stuck);
     draw.disabled = !stuck;
     hint.textContent = message();

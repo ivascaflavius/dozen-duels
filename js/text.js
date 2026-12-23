@@ -21,6 +21,80 @@ export const T = {
     computer: 'Play the computer',
     help: 'How to play',
     settings: 'Settings',
+    daily: 'Daily',
+    records: 'Records',
+    update: 'Update the game',
+    install: 'Install the game',
+  },
+
+  daily: {
+    title: 'Daily challenge',
+    how: 'Three games against the computer, the same for everyone today. The last one counts double, and only your first finished try counts.',
+    start: 'Start',
+    carryOn: 'Continue',
+    again: 'Play it again for fun',
+    first: 'Your first try counted.',
+    won: 'You beat the computer!',
+    lost: 'The computer won today.',
+    streak: (n) => (n === 1 ? '1 day in a row' : `${n} days in a row`),
+    tomorrow: 'A new one comes at midnight.',
+    share: 'Share result',
+    copied: 'Copied',
+    shareFailed: 'Couldn’t share',
+    // What gets shared.
+    text: ({ day, won, you, them, lines, address }) => `Dozen Duels, ${day}\n${won ? 'I beat the computer' : 'The computer beat me'} ${won ? `${you}–${them}` : `${them}–${you}`}\n${lines}\n${address}`,
+  },
+
+  records: {
+    title: 'Records',
+    empty: 'Nothing here yet. Matches against friends online and the computer will show up here.',
+    friends: 'Friends',
+    computer: 'Computer',
+    won: 'Won',
+    lost: 'Lost',
+    drawn: 'Drawn',
+    best: 'Best',
+    worst: 'Worst',
+    game: (name, won, lost) => `${name} (${won}–${lost})`,
+    daily: 'Daily challenge',
+    dailyLine: ({ played, won }) => `Played ${played}, won ${won}`,
+    note: 'Same-phone matches aren’t recorded.',
+    forget: (name) => `Delete the record with ${name}`,
+    forgetAsk: (name) => `Delete your record against ${name}? This can’t be undone.`,
+    forgetYes: 'Delete',
+    forgetNo: 'Keep it',
+    backup: 'Back up or restore',
+  },
+
+  backup: {
+    title: 'Backup',
+    why: 'Browsers sometimes clear what a website has saved. A backup lets you bring your records and friends back, or take them to another phone.',
+    private: 'Keep it private. It holds the keys that let you and your friends meet without a code.',
+    copy: 'Copy backup',
+    copied: 'Copied',
+    copyFailed: 'Couldn’t copy',
+    save: 'Save as a file',
+    restore: 'Restore a backup',
+    paste: 'Paste a backup here',
+    file: 'Choose a file',
+    go: 'Restore',
+    adds: 'This adds to what’s already here. Nothing is removed.',
+    bad: 'That isn’t a Dozen Duels backup.',
+    done: 'Restored!',
+  },
+
+  install: {
+    title: 'Install the game',
+    why: 'It gets its own icon, opens without the browser’s bars and works offline.',
+    yes: 'Install',
+    later: 'Not now',
+    steps: ['Tap your browser’s Share button. It may be behind the “…” button.', 'Choose “Add to Home Screen”.', 'Tap “Add”.'],
+    records: 'The installed game may start with empty records. To bring yours along, copy a backup first and restore it there.',
+  },
+
+  update: {
+    title: 'Update the game',
+    tabs: 'The game is open somewhere else too. Close its other tabs, then try again.',
   },
 
   games: {
@@ -35,7 +109,7 @@ export const T = {
     dominoes: { name: 'Dominoes', how: 'Match the ends. First to run out of tiles wins.' },
     'sea-battle': { name: 'Sea Battle', how: 'Sink all four ships. A hit shoots again.' },
     darts: { name: 'Darts', how: 'Hold to aim, flick to throw. Most points from nine darts.' },
-    'shooting-gallery': { name: 'Shooting Gallery', how: 'Hit what you can in 30 seconds. Spare the ducklings.' },
+    'shooting-gallery': { name: 'Shooting Gallery', how: 'Six quick shots a turn. Spare the ducklings.' },
   },
 
   help: {
@@ -64,7 +138,7 @@ export const T = {
       dominoes: ['Be first to play all your tiles.', 'Play a tile that matches either end of the line. If nothing fits, draw until something does.', 'If nobody can play, the fewest spots left wins.'],
       'sea-battle': ['Sink all four rival ships.', 'Place your ships, then tap a square to fire. A hit fires again.', 'First to sink the whole fleet wins.'],
       darts: ['Score the most with nine darts, three at a time.', 'Hold and drag to aim, then flick up to throw. Too soft lands low, too hard lands high.', 'The thin rings count double and triple. The middle is 50.'],
-      'shooting-gallery': ['Score the most in 30 seconds.', 'Tap targets to hit them. After six shots, tap the bar below to reload.', 'Cans are 10, bottles 25, stars 50. A duckling costs you 20.'],
+      'shooting-gallery': ['Score the most in four rounds, taking turns.', 'Tap targets to hit them. You get six shots and eight seconds each round.', 'Cans are 10, bottles 25, stars 50. A duckling costs you 20.'],
     },
   },
 
@@ -130,11 +204,11 @@ export const T = {
     yourTurn: 'Your turn',
     turnOf: (name) => `${name}’s turn`,
     bothTurn: 'Both choose',
-    bothPlay: 'Both at once',
+    undo: 'Undo',
     waitingFor: (name) => `Waiting for ${name}`,
     over: 'Game over',
     wins: 'wins',
-    draws: (n) => (n === 1 ? '1 draw' : `${n} draws`),
+    gamesWon: (a, x, y, b, draws) => `Games won: ${a} ${x} – ${y} ${b}${draws ? `, ${draws === 1 ? '1 draw' : `${draws} draws`}` : ''}`,
   },
 
   series: {
@@ -195,6 +269,7 @@ export const T = {
     resume: 'Resume',
     leave: 'Leave match',
     confirmLocal: 'Leave this match? You can continue it from the menu.',
+    confirmDaily: 'Leave the daily challenge? You can carry on until midnight.',
     confirmOnline: 'Leave this match? It counts as a loss.',
     stay: 'Stay',
     go: 'Leave',
@@ -241,7 +316,8 @@ export const T = {
 
   settings: {
     title: 'Settings',
-    volume: 'Sound volume',
+    volume: 'Sounds',
+    music: 'Music',
     mute: 'Mute',
     unmute: 'Unmute',
     friends: 'Friends',
@@ -342,15 +418,13 @@ export const T = {
 
   gallery: {
     stall: 'Shooting gallery with moving targets',
-    score: 'Score',
-    time: 'Time',
+    round: (n, total) => `Round ${n} of ${total}`,
     start: 'Start',
-    notReady: (name) => `Waiting for ${name} to be ready…`,
-    reload: 'Reload',
+    ready: 'Ready?',
+    left: (n) => (n === 1 ? '1 shot' : `${n} shots`),
     reloading: 'Reloading…',
-    total: (n) => `${n} points!`,
-    waiting: (name) => `Waiting for ${name} to finish…`,
-    beat: (name, n) => `${name} scored ${n}. Can you beat it?`,
+    got: (name, n) => `${name}: ${n < 0 ? '−' : '+'}${Math.abs(n)}`,
+    waiting: (name) => `${name} is up next…`,
   },
 
   seaBattle: {

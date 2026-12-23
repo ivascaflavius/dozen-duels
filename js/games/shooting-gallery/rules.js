@@ -1,13 +1,16 @@
-// Shooting Gallery rules (SPEC 4.12). Both players shoot at the same targets,
-// worked out from a seed. Each phone scores its own player and sends the
-// result, so what's checked here is that the result was possible.
+// Shooting Gallery rules (SPEC 4.12). Players take turns at one stall: six
+// shots in eight seconds, four times each. Targets are worked out from a
+// seed, so the other phone shows the same ones and every shot as it's fired.
+// The shooter's phone judges the aim; what's checked here is that the shot
+// was possible.
 
 import { seededRandom } from '../../shell/rng.js';
 
-export const COUNTDOWN_MS = 3000;
-export const RUN_MS = 30000;
+export const COUNTDOWN_MS = 1500;
+export const RUN_MS = 8000;
 export const SHOTS = 6;
-export const RELOAD_MS = 1000;
+export const ROUNDS = 4;
+export const MISS = -1;
 const SEATS = ['host', 'guest'];
 export const other = (seat) => (seat === 'host' ? 'guest' : 'host');
 
@@ -19,13 +22,13 @@ export const KINDS = {
   duck: { points: -20, cross: 4800 },
 };
 export const LANES = 3;
-const NO_HITS = { can: 0, bottle: 0, star: 0, duck: 0 };
 const EVERY_MS = 620;
+const EARLY_MS = 4000; // so the shelves are already busy when a round starts
 const BAG = ['can', 'can', 'can', 'can', 'bottle', 'bottle', 'bottle', 'duck', 'duck'];
 const GAP = 0.23; // the least space between two on a shelf, in board widths
 
 // How far across a target is: 0 on the left, 1 on the right, a little beyond
-// at both ends. `t` counts from the start of the run.
+// at both ends. `t` counts from the start of the round.
 export function placeOf(target, t) {
   const p = (t - target.from) / KINDS[target.kind].cross;
   if (p < 0 || p > 1) return null;
@@ -42,14 +45,14 @@ function tooClose(a, b) {
   return d1 * d2 <= 0 || Math.min(Math.abs(d1), Math.abs(d2)) < GAP;
 }
 
-// Every target of a run: { id, kind, from, lane, way }. Stars fly over the
-// shelves, in lane -1. `flipped` gives the second player on a shared phone the
-// same values, speeds and timing on different paths.
-export function targetsFor(seed, flipped = false) {
-  const random = seededRandom(`gallery${seed}`);
+// Every target of a round: { id, kind, from, lane, way }. The star flies over
+// the shelves, in lane -1. `flipped` gives whoever shoots second the same
+// values, speeds and timing on different paths.
+export function targetsFor(seed, round = 0, flipped = false) {
+  const random = seededRandom(`gallery${seed}:${round}`);
   const list = [];
   let bag = [];
-  for (let from = 0; from < RUN_MS - 1500; from += EVERY_MS) {
+  for (let from = -EARLY_MS; from < RUN_MS - 1500; from += EVERY_MS) {
     if (!bag.length) bag = [...BAG];
     const [kind] = bag.splice(Math.floor(random() * bag.length), 1);
     const way = random() < 0.5 ? 1 : -1;
@@ -61,84 +64,93 @@ export function targetsFor(seed, flipped = false) {
       break;
     }
   }
-  for (let i = 0; i < 3; i++) list.push({ kind: 'star', from: Math.floor(2500 + i * 9000 + random() * 6500), lane: -1, way: random() < 0.5 ? 1 : -1 });
+  list.push({ kind: 'star', from: Math.floor(500 + random() * 5000), lane: -1, way: random() < 0.5 ? 1 : -1 });
   return list.map((t, id) => ({ id, ...t, ...(flipped && { way: -t.way, lane: t.lane < 0 ? t.lane : (t.lane + 1) % LANES }) }));
 }
 
-export function createState({ starter, options = {}, random }) {
+export function createState({ starter, random }) {
   return {
     starter,
+    turn: starter,
     seed: Math.floor(random() * 2 ** 31),
-    inTurn: !!options.samePhone, // one after the other
-    ready: { host: false, guest: false }, // the countdown waits for both, unless it's in turn
-    started: { host: null, guest: null }, // { at }: that phone's own clock, for after a reload
-    results: { host: null, guest: null }, // { score, hits }
+    // The round being shot, or the last one until the next begins:
+    // { seat, round, at, shots: [{ id, t, x, y }], over }. `at` is the
+    // shooter's own clock. x and y are thousandths of the stall.
+    run: null,
+    scores: { host: 0, guest: 0 },
+    rounds: { host: [], guest: [] }, // points from each finished one
   };
 }
 
 export function isValidState(s) {
-  return !!s && SEATS.includes(s.starter) && Number.isInteger(s.seed) && s.seed >= 0 && s.seed < 2 ** 31 && typeof s.inTurn === 'boolean'
-    && JSON.stringify(s) === JSON.stringify({ ...createState({ starter: s.starter, options: { samePhone: s.inTurn }, random: () => 0 }), seed: s.seed });
+  return !!s && SEATS.includes(s.starter) && Number.isInteger(s.seed) && s.seed >= 0 && s.seed < 2 ** 31
+    && JSON.stringify(s) === JSON.stringify({ ...createState({ starter: s.starter, random: () => 0 }), seed: s.seed });
 }
 
-const mayStart = (s, seat) => s.ready[seat] && (s.inTurn || s.ready[other(seat)]);
+const isOver = (s) => s.rounds.host.length === ROUNDS && s.rounds.guest.length === ROUNDS;
+export const activeSeats = (s) => (isOver(s) ? [] : [s.turn]);
+// A round can't be paused, and goes on through a lost connection.
+export const runsOn = (s, seat) => !!s.run && !s.run.over && s.run.seat === seat;
 
-export function activeSeats(s) {
-  const left = [s.starter, other(s.starter)].filter((seat) => !s.results[seat]);
-  if (s.inTurn) return left.slice(0, 1);
-  return left.filter((seat) => !s.ready[seat] || mayStart(s, seat));
+// The same list is asked for with every shot.
+let last = { key: null, list: null };
+export function listFor(s, { seat, round }) {
+  const flipped = seat !== s.starter;
+  const key = `${s.seed}:${round}:${flipped}`;
+  if (last.key !== key) last = { key, list: targetsFor(s.seed, round, flipped) };
+  return last.list;
 }
-
-// A run can't be paused, and goes on through a lost connection.
-export const runsOn = (s, seat) => !!s.started[seat] && !s.results[seat];
-
-export const isFlipped = (s, seat) => s.inTurn && seat !== s.starter;
 
 export function legalMoves(s, seat) {
   if (!activeSeats(s).includes(seat)) return [];
-  if (!s.ready[seat]) return [{ type: 'ready' }];
-  return [s.started[seat] ? { type: 'score', score: 0, hits: NO_HITS } : { type: 'start', at: null }];
+  return [runsOn(s, seat) ? { type: 'done' } : { type: 'start', at: null }];
 }
 export const timeoutMove = (s, seat) => legalMoves(s, seat)[0];
 export const prepare = (s, seat, move) => ({ ...move, seat });
-// The run keeps its own time.
-export const decisionSeconds = (s, seat) => (s.started[seat] ? null : 30);
+// A round keeps its own time.
+export const decisionSeconds = (s, seat) => (runsOn(s, seat) ? null : 30);
 
-function isPossible(s, seat, { score, hits }) {
-  if (!Number.isInteger(score) || !hits || typeof hits !== 'object') return false;
-  const list = targetsFor(s.seed, isFlipped(s, seat));
-  let won = 0;
-  let lost = 0;
-  for (const [kind, { points }] of Object.entries(KINDS)) {
-    const n = hits[kind];
-    if (!Number.isInteger(n) || n < 0 || n > list.filter((t) => t.kind === kind).length) return false;
-    if (points > 0) won += n * points; else lost -= n * points;
-  }
-  // It never drops below zero, so losing points can cost less than they're worth.
-  return score >= Math.max(0, won - lost) && score <= won;
+const inRange = (n, most) => Number.isInteger(n) && n >= 0 && n <= most;
+
+function isPossible(s, { id, t, x, y }) {
+  const { shots } = s.run;
+  if (!inRange(t, RUN_MS) || t < (shots.at(-1)?.t ?? 0) || !inRange(x, 1000) || !inRange(y, 1000)) return false;
+  if (id === MISS) return true;
+  const target = Number.isInteger(id) && listFor(s, s.run)[id];
+  return !!target && placeOf(target, t) !== null && !shots.some((shot) => shot.id === id);
+}
+
+function finish(s) {
+  const { seat } = s.run;
+  const before = s.rounds[seat].reduce((a, b) => a + b, 0);
+  return { ...s, turn: other(seat), run: { ...s.run, over: true }, rounds: { ...s.rounds, [seat]: [...s.rounds[seat], s.scores[seat] - before] } };
 }
 
 export function reduce(s, event) {
   const { type, seat, at } = event || {};
   if (!activeSeats(s).includes(seat)) return s;
-  if (type === 'ready' && !s.ready[seat]) return { ...s, ready: { ...s.ready, [seat]: true } };
-  if (type === 'start' && mayStart(s, seat) && !s.started[seat] && (at === null || (Number.isSafeInteger(at) && at >= 0))) return { ...s, started: { ...s.started, [seat]: { at } } };
-  if (type !== 'score' || !s.started[seat] || !isPossible(s, seat, event)) return s;
-  const { can, bottle, star, duck } = event.hits;
-  return { ...s, results: { ...s.results, [seat]: { score: event.score, hits: { can, bottle, star, duck } } } };
+  if (!runsOn(s, seat)) {
+    if (type !== 'start' || !(at === null || (Number.isSafeInteger(at) && at >= 0))) return s;
+    return { ...s, run: { seat, round: s.rounds[seat].length, at, shots: [], over: false } };
+  }
+  if (type === 'done') return finish(s);
+  if (type !== 'shot' || !isPossible(s, event)) return s;
+  const { id, t, x, y } = event;
+  const points = id === MISS ? 0 : KINDS[listFor(s, s.run)[id].kind].points;
+  const next = { ...s, run: { ...s.run, shots: [...s.run.shots, { id, t, x, y }] }, scores: { ...s.scores, [seat]: Math.max(0, s.scores[seat] + points) } };
+  return next.run.shots.length === SHOTS ? finish(next) : next;
 }
 
 export function result(s) {
-  const { host, guest } = s.results;
-  if (!host || !guest) return null;
-  return { winner: host.score === guest.score ? 'draw' : host.score > guest.score ? 'host' : 'guest', detail: `${host.score}–${guest.score}` };
+  if (!isOver(s)) return null;
+  const { host, guest } = s.scores;
+  return { winner: host === guest ? 'draw' : host > guest ? 'host' : 'guest', detail: `${host}–${guest}` };
 }
 
-// The other score stays hidden until both are in, unless you just watched it.
-export function viewFor(s, seat) {
-  const done = !!result(s);
-  const them = other(seat);
-  return { ...s, seat, done, flipped: isFlipped(s, seat), rivalDone: !!s.results[them], results: done || s.inTurn ? s.results : { ...s.results, [them]: null } };
-}
+export const viewFor = (s, seat) => ({ ...s, seat });
 
-export const soundFor = () => null; // the view makes its own
+export function soundFor(s, { type, id }) {
+  if (type !== 'shot') return type === 'start' ? 'tap' : null;
+  if (id === MISS) return 'shot';
+  return { duck: 'quack', star: 'star' }[listFor(s, s.run)[id].kind] || 'ping';
+}

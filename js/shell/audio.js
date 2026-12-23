@@ -3,21 +3,27 @@
 // wooden voices come from Ladders & Fangs.
 
 import { getSettings } from './save.js';
+import { createMusic } from './music.js';
 
 const LEVEL = 2;
 let ctx = null;
 let out = null;
 let hiss = null;
+let music = null;
+let wantedTrack = null; // { name, lively }
 
 function start() {
   if (!ctx) {
     const Context = window.AudioContext || window.webkitAudioContext;
     if (!Context) return false;
     ctx = new Context();
+    // Where the browser allows it, play alongside the player's own music.
+    if (navigator.audioSession) navigator.audioSession.type = 'ambient';
     const limiter = ctx.createDynamicsCompressor(); // stacked sounds never clip
     limiter.threshold.value = -14;
     out = ctx.createGain();
     out.connect(limiter).connect(ctx.destination);
+    music = createMusic(ctx, limiter);
     hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = hiss.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
@@ -90,7 +96,6 @@ const SOUNDS = {
   ping: () => { noise(1200, { to: 300, q: 0.6, gain: 0.26, decay: 0.08 }); chime(988, 0.2, 0.02); },
   star: () => [784, 988, 1175].forEach((freq, i) => chime(freq, 0.15, i * 0.05)),
   quack: () => { tone(330, { to: 210, type: 'sawtooth', gain: 0.14, decay: 0.12 }); tone(310, { to: 190, at: 0.15, type: 'sawtooth', gain: 0.12, decay: 0.14 }); },
-  empty: () => wood(700, 0.12),
   reload: () => [0, 0.14, 0.28, 0.42, 0.56, 0.7].forEach((at) => wood(480, 0.12, at)),
   turn: () => { wood(392, 0.18, 0.25); wood(523, 0.18, 0.36); },
   win: () => [392, 494, 587, 784, 587, 784].forEach((freq, i) => chime(freq, 0.2, [0, 0.12, 0.24, 0.36, 0.52, 0.64][i])),
@@ -105,5 +110,23 @@ export function playSound(name) {
 }
 
 // Browsers only allow sound after a tap, and nothing should play while away.
-document.addEventListener('pointerdown', () => { if (!getSettings().muted) start(); });
-document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend().catch(() => {}); });
+document.addEventListener('pointerdown', () => { if (!getSettings().muted && start()) updateMusic(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) ctx?.suspend().catch(() => {});
+  else if (ctx && !getSettings().muted) ctx.resume().catch(() => {});
+  updateMusic();
+});
+
+// ---- music. Called whenever the screen or a setting changes; asking for what
+// is already playing does nothing.
+export function playMusic(name, lively = false) {
+  wantedTrack = { name, lively };
+  updateMusic();
+}
+
+function updateMusic() {
+  const { muted, music: volume } = getSettings();
+  if (!music) return; // nothing until the first tap
+  if (muted || !volume || document.hidden) music.stop();
+  else if (wantedTrack) music.play(wantedTrack.name, wantedTrack.lively, volume / 100);
+}

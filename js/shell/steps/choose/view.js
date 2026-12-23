@@ -1,5 +1,5 @@
 import { h } from '../../dom.js';
-import { gameIcon } from '../../icons.js';
+import { gameIcon, labeled } from '../../icons.js';
 import { GAMES } from '../../../games/index.js';
 import { T } from '../../../text.js';
 
@@ -19,7 +19,7 @@ export function mount(root, { onMove }) {
       area.replaceChildren(
         h('div', { class: 'tiles small-tiles' }, GAMES.map(tile)),
         view.picked || !canAct ? h('p', { class: 'hint big-hint', 'aria-live': 'polite' }, picked || '')
-          : h('button', { class: 'btn', type: 'button', onclick: () => onMove({ type: 'choose' }) }, T.choose.surprise),
+          : h('button', { class: 'btn', type: 'button', onclick: () => onMove({ type: 'choose' }) }, labeled('dice', T.choose.surprise)),
       );
     },
     destroy() { root.replaceChildren(); },

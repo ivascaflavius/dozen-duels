@@ -1,5 +1,5 @@
 import { h, piece } from '../../shell/dom.js';
-import { dieFace } from '../../shell/icons.js';
+import { dieFace, labeled } from '../../shell/icons.js';
 import { T } from '../../text.js';
 import { TARGET } from './rules.js';
 
@@ -16,7 +16,7 @@ export function mount(root, { onMove }) {
   const die = h('div', { class: 'die-spot' });
   const pot = h('p', { class: 'pot' });
   const message = h('p', { class: 'hint', 'aria-live': 'polite' });
-  const roll = h('button', { class: 'btn primary', type: 'button', onclick: () => onMove({ type: 'roll' }) }, text.roll);
+  const roll = h('button', { class: 'btn primary', type: 'button', onclick: () => onMove({ type: 'roll' }) }, labeled('dice', text.roll));
   const bank = h('button', { class: 'btn', type: 'button', onclick: () => onMove({ type: 'bank' }) });
   root.append(h('div', { class: 'pig' }, bars.host.el, bars.guest.el, die, pot, message, h('div', { class: 'row' }, bank, roll)));
 
@@ -47,7 +47,7 @@ export function mount(root, { onMove }) {
       message.textContent = say(view, names);
       roll.disabled = !canAct;
       bank.disabled = !canAct || !view.pot;
-      bank.textContent = view.pot ? text.bank(view.pot) : text.bankNone;
+      bank.replaceChildren(...labeled('bank', view.pot ? text.bank(view.pot) : text.bankNone));
     },
     destroy() { root.replaceChildren(); },
   };

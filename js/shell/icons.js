@@ -1,7 +1,7 @@
 // icons.js
 // A small painted-wood picture for each game, drawn on a 48 by 48 square.
 
-import { drawing } from './dom.js';
+import { h, drawing } from './dom.js';
 
 const X = (x, y, r, w = 4) => `<path d="M${x - r} ${y - r}l${2 * r} ${2 * r}M${x + r} ${y - r}l${-2 * r} ${2 * r}" stroke="var(--host)" stroke-width="${w}" stroke-linecap="round"/>`;
 const O = (x, y, r, w = 4) => `<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="var(--guest)" stroke-width="${w}"/>`;
@@ -39,3 +39,63 @@ export const disc3d = (seat) => drawing(`<svg viewBox="0 0 40 40"><circle cx="20
 export const king3d = (seat) => drawing(`<svg viewBox="0 0 40 40"><circle cx="20" cy="22" r="17.500" fill="var(--${seat}-dark)"/><circle cx="20" cy="19.500" r="17" fill="var(--${seat}-dark)" stroke="#ffe08a" stroke-width="1"/><circle cx="20" cy="17" r="16.500" fill="var(--${seat})"/><path d="M10.500 11l4.500 4 5-7.500 5 7.500 4.500-4-1.800 9.500H12.300z" fill="#ffe08a" stroke="#7c5a1e" stroke-width="1" stroke-linejoin="round"/>${seat === 'host'
   ? '<path d="M17 24l6 6M23 24l-6 6" stroke="var(--host-dark)" stroke-width="2.800" stroke-linecap="round"/>'
   : '<circle cx="20" cy="27" r="3.500" fill="none" stroke="var(--guest-dark)" stroke-width="2.600"/>'}</svg>`, `disc king ${seat}`);
+
+// Small signs for buttons and choices, in the color of the words beside them.
+// Thick lines, so they read at a glance. `F` marks the filled parts.
+const F = 'fill="currentColor" stroke="none"';
+const SIGNS = {
+  play: `<path ${F} d="M7 4.500v15a1 1 0 0 0 1.500.9l12-7.500a1 1 0 0 0 0-1.800l-12-7.500A1 1 0 0 0 7 4.500z"/>`,
+  next: '<path d="M4 12h15M13 6l6 6-6 6"/>',
+  back: '<path d="M20 12H5M11 6l-6 6 6 6"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  check: '<path d="M4.500 12.500l5 5 10-11"/>',
+  host: `<circle ${F} cx="12" cy="10" r="2.600"/><path d="M12 12v9M7.500 14.500a6.300 6.300 0 0 1 0-9M16.500 14.500a6.300 6.300 0 0 0 0-9M4.300 17.500a10.500 10.500 0 0 1 0-15M19.700 17.500a10.500 10.500 0 0 0 0-15"/>`,
+  join: '<path d="M13 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5M3 12h11M10 8l4 4-4 4"/>',
+  leave: '<path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M10 12h11M17 8l4 4-4 4"/>',
+  phone: `<rect x="6.500" y="2.500" width="11" height="19" rx="2.500"/><path d="M11 18.300h2"/><path ${F} d="M12 6.500l2.500 3.200h-5zM12 14.500l2.500-3.200h-5z"/>`,
+  computer: `<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4.500M1.500 13v3M22.500 13v3M9 16.500h6"/><circle ${F} cx="12" cy="3.500" r="1.700"/><circle ${F} cx="9" cy="12.500" r="1.500"/><circle ${F} cx="15" cy="12.500" r="1.500"/>`,
+  person: '<circle cx="12" cy="8" r="4.200"/><path d="M4 20.500c.8-4 4-6 8-6s7.200 2 8 6"/>',
+  people: '<circle cx="9" cy="8" r="3.700"/><path d="M2 20c.6-3.700 3.300-5.500 7-5.500s6.400 1.800 7 5.500M15.500 4.700a3.700 3.700 0 0 1 0 6.600M18.500 15c2 .8 3.200 2.500 3.500 5"/>',
+  help: `<circle cx="12" cy="12" r="9.500"/><path d="M9.300 9.500a2.800 2.800 0 1 1 4.200 2.400c-1 .6-1.500 1-1.500 2"/><circle ${F} cx="12" cy="17" r="1.400"/>`,
+  settings: '<path d="M3 7h9M18 7h3M3 17h3M12 17h9"/><circle cx="15" cy="7" r="2.800"/><circle cx="9" cy="17" r="2.800"/>',
+  signal: '<path d="M4 20v-4M9.300 20v-8M14.700 20V8M20 20V4"/>',
+  sound: `<path ${F} d="M3 9v6h4l5.500 4.500v-15L7 9z"/><path d="M16 9a4.200 4.200 0 0 1 0 6M18.700 6a8.500 8.500 0 0 1 0 12"/>`,
+  mute: `<path ${F} d="M3 9v6h4l5.500 4.500v-15L7 9z"/><path d="M16 9.500l5 5M21 9.500l-5 5"/>`,
+  home: '<path d="M3 11.500L12 4l9 7.500M5.500 10v10h13V10M10 20v-5.500h4V20"/>',
+  again: '<path d="M20 12a8 8 0 1 1-2.500-5.800M20.500 3v5h-5"/>',
+  games: '<rect x="3.500" y="3.500" width="7" height="7" rx="1.500"/><rect x="13.500" y="3.500" width="7" height="7" rx="1.500"/><rect x="3.500" y="13.500" width="7" height="7" rx="1.500"/><rect x="13.500" y="13.500" width="7" height="7" rx="1.500"/>',
+  trash: '<path d="M4 6.500h16M9 6.500V4h6v2.500M6 6.500l1 14h10l1-14M10 10.500v6M14 10.500v6"/>',
+  copy: '<rect x="8.500" y="8.500" width="12" height="12" rx="2"/><path d="M5.500 15.500h-2v-12h12v2"/>',
+  wait: '<path d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9M17 3c0 5-5 6-5 9s5 4 5 9"/>',
+  trophy: '<path d="M7 3.500h10V10a5 5 0 0 1-10 0zM7 5.500H3.500c0 3.500 1.500 5 3.800 5M17 5.500h3.500c0 3.500-1.500 5-3.800 5M12 15v4M7.500 20.500h9"/>',
+  dice: `<rect x="3.500" y="3.500" width="17" height="17" rx="4"/><circle ${F} cx="8.500" cy="8.500" r="1.700"/><circle ${F} cx="15.500" cy="8.500" r="1.700"/><circle ${F} cx="12" cy="12" r="1.700"/><circle ${F} cx="8.500" cy="15.500" r="1.700"/><circle ${F} cx="15.500" cy="15.500" r="1.700"/>`,
+  bank: '<path d="M12 2.500v8M8.500 7.500l3.500 3.500 3.500-3.500M3.500 12v7.500h17V12"/>',
+  shuffle: '<path d="M3 7h3.500l9 10H21M3 17h3.500l2.700-3M13 9.800L15.500 7H21M18 4l3 3-3 3M18 14l3 3-3 3"/>',
+  add: '<path d="M12 4.500v15M4.500 12h15"/>',
+  ban: '<circle cx="12" cy="12" r="9"/><path d="M5.700 5.700l12.600 12.600"/>',
+  skip: `<path ${F} d="M4 5.500v13l9-6.500z"/><path d="M18 5.500v13"/>`,
+  one: '<rect x="6" y="6" width="12" height="12" rx="2.500"/>',
+  bolt: `<path ${F} d="M13.500 2L5 13.500h5.500L9.500 22 19 10h-6z"/>`,
+  star: `<path ${F} d="M12 2.500l2.900 6.200 6.800.8-5 4.700 1.300 6.800-6-3.400L6 21l1.300-6.800-5-4.700 6.800-.8z"/>`,
+  list: `<path d="M9.500 6H21M9.500 12H21M9.500 18H21"/><circle ${F} cx="4.500" cy="6" r="1.700"/><circle ${F} cx="4.500" cy="12" r="1.700"/><circle ${F} cx="4.500" cy="18" r="1.700"/>`,
+  easy: '<path d="M5 19v-4"/><path d="M12 19V10M19 19V5" opacity=".3"/>',
+  normal: '<path d="M5 19v-4M12 19V10"/><path d="M19 19V5" opacity=".3"/>',
+  hard: '<path d="M5 19v-4M12 19V10M19 19V5"/>',
+  auto: `<circle cx="12" cy="12" r="8.500"/><path ${F} d="M12 3.500a8.500 8.500 0 0 1 0 17z"/>`,
+  light: '<circle cx="12" cy="12" r="4.200"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M5 5l1.700 1.700M17.300 17.300L19 19M19 5l-1.700 1.700M6.700 17.300L5 19"/>',
+  dark: `<path ${F} d="M20.500 14.500A9 9 0 0 1 9.500 3.500a9 9 0 1 0 11 11z"/>`,
+  grid: '<path d="M9 3.500v17M15 3.500v17M3.500 9h17M3.500 15h17"/>',
+  undo: '<path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H8M8.500 4L3.500 9l5 5"/>',
+  calendar: `<rect x="3.500" y="5" width="17" height="15.500" rx="2.500"/><path d="M3.500 10h17M8 2.800V6M16 2.800V6"/><circle ${F} cx="12" cy="15.200" r="2"/>`,
+  music: `<path d="M9 18V5.500l10-2V16"/><circle ${F} cx="6.500" cy="18" r="3"/><circle ${F} cx="16.500" cy="16" r="3"/>`,
+  share: '<path d="M12 14.500V3M8 6.500L12 2.500l4 4M7 10.500H4.500v10h15v-10H17"/>',
+  install: '<path d="M12 3v11M7.500 10l4.500 4.500 4.500-4.500M4 16.500v4h16v-4"/>',
+  save: '<path d="M4 4h12.500L20 7.500V20H4zM8 4v5h7V4M8 20v-6h8v6"/>',
+  restore: '<path d="M4 12a8 8 0 1 0 2.500-5.800M3.500 3v5h5M12 8v4.500l3 1.800"/>',
+  clock: '<circle cx="12" cy="12.500" r="8.500"/><path d="M12 7.500v5l3.500 2"/>',
+};
+
+export const sign = (name) => drawing(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round">${SIGNS[name]}</svg>`, 'sign');
+// What goes inside a button: a sign, then its words.
+export const labeled = (name, words) => [sign(name), h('span', {}, words)];
+export const isSign = (name) => Object.hasOwn(SIGNS, name);
