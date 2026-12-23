@@ -1,16 +1,22 @@
 // Darts rules (SPEC 4.11). A dart lands at x, y in thousandths of the board's
 // radius, from the middle; y grows downward. The thrower's phone decides
 // where. Scoring uses whole numbers only, so two phones always agree.
+//
+// In Countdown, scores go down from 101 and must land on exactly zero. Going
+// below undoes the whole turn. If the starter gets there first, the other
+// player has one last turn; if both do, fewer darts in it wins.
 
 export const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
 export const RINGS = { bull: 50, outer: 110, trebleIn: 560, trebleOut: 650, doubleIn: 910, double: 1000 };
 export const VISIT = 3; // darts in a turn
 export const DARTS = 9; // each, before any extra ones
+export const START = 101; // for Countdown
+export const TURNS = 8; // each, in Countdown; then the lowest score wins
 const EXTRAS = 3;
 const REACH = 2000; // nothing lands further out than this
 const SEATS = ['host', 'guest'];
 export const other = (seat) => (seat === 'host' ? 'guest' : 'host');
-export const computerPause = 1100; // time to see the last one land
+export const computerPause = (s) => (s.visit.bust ? 2000 : 1100); // time to see the last one land
 
 // Where each number begins, clockwise from just left of the 20.
 const EDGES = ORDER.map((_, i) => {
@@ -35,7 +41,19 @@ export function scoreAt(x, y) {
   return { points: number * times, times, number };
 }
 
-export function createState({ starter }) {
+export function createState({ starter, options = {} }) {
+  if (options.mode === 'countdown') {
+    return {
+      mode: 'countdown',
+      starter,
+      turn: starter,
+      scores: { host: START, guest: START },
+      thrown: { host: 0, guest: 0 },
+      turns: { host: 0, guest: 0 }, // finished ones
+      visit: { seat: starter, darts: [], from: START, bust: false },
+      winner: null,
+    };
+  }
   return {
     starter,
     turn: starter,
@@ -46,7 +64,7 @@ export function createState({ starter }) {
   };
 }
 
-export const isValidState = (s) => !!s && SEATS.includes(s.starter) && JSON.stringify(s) === JSON.stringify(createState({ starter: s.starter }));
+export const isValidState = (s) => !!s && SEATS.includes(s.starter) && JSON.stringify(s) === JSON.stringify(createState({ starter: s.starter, options: { mode: s.mode } }));
 export const activeSeats = (s) => (s.winner ? [] : [s.turn]);
 
 const clamp = (n) => Math.max(-REACH, Math.min(REACH, Math.round(n) || 0));
@@ -57,12 +75,35 @@ export const legalMoves = (s, seat, random = Math.random) => (activeSeats(s).inc
 export const timeoutMove = (s, seat, random) => legalMoves(s, seat, random)[0];
 export const prepare = (s, seat, move) => ({ ...move, seat });
 
-export const isExtra = (s) => Math.max(s.thrown.host, s.thrown.guest) >= DARTS && Math.min(s.thrown.host, s.thrown.guest) >= DARTS;
+export const isExtra = (s) => s.mode !== 'countdown' && Math.max(s.thrown.host, s.thrown.guest) >= DARTS && Math.min(s.thrown.host, s.thrown.guest) >= DARTS;
+
+function countDown(s, seat, x, y) {
+  const { points } = scoreAt(x, y);
+  // A visit is shown until the next one begins.
+  const goesOn = s.visit.seat === seat && !s.visit.over && s.visit.darts.length > 0;
+  const from = goesOn ? s.visit.from : s.scores[seat];
+  const left = s.scores[seat] - points;
+  const bust = left < 0;
+  const darts = [...(goesOn ? s.visit.darts : []), { x, y, points }];
+  const over = left <= 0 || darts.length === VISIT;
+  const scores = { ...s.scores, [seat]: bust ? from : left };
+  const turns = over ? { ...s.turns, [seat]: s.turns[seat] + 1 } : s.turns;
+  const next = { ...s, scores, turns, thrown: { ...s.thrown, [seat]: s.thrown[seat] + 1 }, visit: { seat, darts, from, bust, ...(over && { over }) } };
+  if (!over) return next;
+  const { host, guest } = scores;
+  const level = turns.host === turns.guest;
+  if (level && (!host || !guest || turns.host === TURNS)) {
+    const [a, b] = host === guest && !host ? [next.thrown.host, next.thrown.guest] : [host, guest];
+    return { ...next, winner: a === b ? 'draw' : a < b ? 'host' : 'guest' };
+  }
+  return { ...next, turn: other(seat) };
+}
 
 export function reduce(s, event) {
   const { type, seat, x, y } = event || {};
   const isPlace = (n) => Number.isInteger(n) && Math.abs(n) <= REACH;
   if (type !== 'dart' || !activeSeats(s).includes(seat) || !isPlace(x) || !isPlace(y)) return s;
+  if (s.mode === 'countdown') return countDown(s, seat, x, y);
   const wasExtra = isExtra(s) || s.thrown[seat] >= DARTS;
   const { points } = scoreAt(x, y);
   const thrown = { ...s.thrown, [seat]: s.thrown[seat] + 1 };
@@ -82,5 +123,7 @@ export const result = (s) => (s.winner ? { winner: s.winner, detail: `${s.scores
 export const viewFor = (s, seat) => ({ ...s, seat });
 export function soundFor(s) {
   const { points } = s.visit.darts.at(-1);
+  if (s.visit.bust) return 'dartMiss';
+  if (s.mode === 'countdown' && !s.scores[s.visit.seat]) return 'dartGood';
   return points >= 40 ? 'dartGood' : points ? 'dart' : 'dartMiss';
 }

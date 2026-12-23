@@ -3,7 +3,7 @@
 // returns a clean copy or null. Nothing else may be trusted.
 
 import { FORMATS, PLAYLIST_MIN, PLAYLIST_MAX } from './series.js';
-import { isListed } from '../games/index.js';
+import { isListed, stylesOf } from '../games/index.js';
 
 export const NAME_LENGTH = 16;
 const MAX_SIZE = 64 * 1024;
@@ -48,6 +48,12 @@ function parseHistory(v, noChooser) {
 }
 
 export const cleanPlaylist = (v) => (Array.isArray(v) && v.length >= PLAYLIST_MIN && v.length <= PLAYLIST_MAX && v.every(isListed) ? [...v] : null);
+// { mode } for one game, { modes: { gameId: mode } } for a playlist.
+function cleanOptions(v) {
+  if (!isObject(v)) return {};
+  if (isObject(v.modes)) return { modes: Object.fromEntries(Object.entries(v.modes).filter(([id, mode]) => stylesOf(id)?.includes(mode))) };
+  return isText(v.mode, 20) ? { mode: v.mode } : {};
+}
 const seatOrNull = (v) => (SEATS.includes(v) ? v : null);
 
 export function parseSnapshot(v) {
@@ -78,7 +84,7 @@ export function parseSnapshot(v) {
     gameNumber: v.gameNumber,
     starter: v.starter,
     level: null,
-    options: isObject(v.options) && isText(v.options.mode, 20) ? { mode: v.options.mode } : {},
+    options: cleanOptions(v.options),
     names: { host: cleanName(v.names.host), guest: cleanName(v.names.guest) },
     tally,
     initial: v.initial,

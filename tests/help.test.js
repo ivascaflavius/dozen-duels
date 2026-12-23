@@ -1,14 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { GAMES, loadGame, loadDemo } from '../js/games/index.js';
+import { GAMES, loadGame, loadDemo, stylesOf } from '../js/games/index.js';
 import { T } from '../js/text.js';
 
 for (const { id } of GAMES) {
   const rules = await loadGame(id);
   const script = await loadDemo(id);
 
-  for (const [name, demo] of [[id, script], [`${id}-classic`, script.classic]].filter(([, d]) => d)) test(`${name}: the quick help plays legal moves, briefly, and has its three lines`, () => {
+  for (const [name, demo] of [[id, script], ...(stylesOf(id) || []).slice(1).map((mode) => [`${id}-${mode}`, script[mode]])]) test(`${name}: the quick help plays legal moves, briefly, and has its three lines`, () => {
     let state = demo.start(rules);
+    if (name !== id) assert.equal(`${id}-${state.mode}`, name);
     let taps = 0;
     for (const step of demo.steps) {
       const mine = rules.activeSeats(state).includes('host');
@@ -25,3 +26,11 @@ for (const { id } of GAMES) {
     assert.ok(T.help.lines[name].every((line) => line.length <= 115), 'short enough to read at a glance');
   });
 }
+
+test('every style has a name and a line about it', () => {
+  for (const { id, styles } of GAMES.filter((g) => g.styles)) {
+    assert.deepEqual(Object.keys(T.styles[id]), styles);
+    assert.equal(styles[0], 'classic');
+    for (const mode of styles) assert.ok(T.styles[id][mode].name && T.styles[id][mode].hint.length <= 70);
+  }
+});

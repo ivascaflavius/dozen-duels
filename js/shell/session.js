@@ -17,8 +17,11 @@ const DECISION_SECONDS = 30;
 const READING_LIMIT_MS = 20000; // online, so nobody waits for long
 const LEADS_ON_MS = { ban: 2600, choose: 1300, starter: FACE_OFF_MS + 500 };
 
+// Some games need more time after certain moves.
+const valueFor = (value, state) => (typeof value === 'function' ? value(state) : value);
+
 export class Session {
-  // callbacks: { onChange(), onTick(time | null), save(match), needsHelp(gameId)? }
+  // callbacks: { onChange(), onTick(time | null), save(match), needsHelp(gameId, mode)? }
   constructor({ match, link = null, timerOn = false, random = Math.random }, callbacks) {
     Object.assign(this, { link, timerOn, random, callbacks });
     this.localMatch = match;
@@ -103,7 +106,7 @@ export class Session {
     if (this.helpFor === step) return;
     this.helpFor = step;
     clearTimeout(this.readingTimer);
-    const wanted = kind === 'game' && !log.entries.length && !this.outcome && !!this.callbacks.needsHelp?.(gameId);
+    const wanted = kind === 'game' && !log.entries.length && !this.outcome && !!this.callbacks.needsHelp?.(gameId, this.match.state.mode);
     if (wanted === this.reading) return;
     this.reading = wanted;
     this.link?.setReading(wanted);
@@ -220,7 +223,7 @@ export class Session {
       this.viewer = null;
       this.cover = next;
       this.update();
-    }, this.match.rules.passDelay ?? PASS_DELAY_MS);
+    }, valueFor(this.match.rules.passDelay, this.match.state) ?? PASS_DELAY_MS);
   }
 
   // ---- computer
@@ -229,7 +232,7 @@ export class Session {
     if (this.stopped || !this.match.log.activeSeats().includes(COMPUTER)) return;
     const { rules: game, state: now } = this.match;
     // A game against the clock knows when the computer's next move is due.
-    const wait = game.computerWait ? game.computerWait(game.viewFor(now, COMPUTER), COMPUTER, this.match.level) : (game.computerPause ?? COMPUTER_PAUSE_MS) + this.random() * 500;
+    const wait = game.computerWait ? game.computerWait(game.viewFor(now, COMPUTER), COMPUTER, this.match.level) : (valueFor(game.computerPause, now) ?? COMPUTER_PAUSE_MS) + this.random() * 500;
     this.computerTimer = setTimeout(() => {
       const { rules, state, level } = this.match;
       if (this.closed || this.stopped) return;

@@ -12,7 +12,7 @@
 // Scissors: who starts the final game, and who wins if points end level.
 
 import { GameLog, other } from './sync.js';
-import { GAMES, getGame } from '../games/index.js';
+import { GAMES, getGame, cleanStyle } from '../games/index.js';
 import { randomText } from './rng.js';
 import { dailyRandom, isDay } from './daily.js';
 import { FORMATS, standing, nextChooser, availableGames, pointsFor, hasBans } from './series.js';
@@ -33,6 +33,8 @@ export const openingStep = ({ format, gameId = null, playlist = null }) => {
   if (format === 'playlist') return playlist[0];
   return hasBans(format, GAMES) ? 'ban' : 'choose';
 };
+// A playlist has a style for each game in it: { modes }. Otherwise it's { mode }.
+const styleFor = ({ gameId, options }) => options?.modes?.[gameId] || options?.mode;
 const gaveUp = (forfeit) => (forfeit && forfeit.reason !== 'timeouts' ? forfeit : null);
 
 export class Match {
@@ -64,7 +66,7 @@ export class Match {
       choose: () => ({ available: availableGames(setup.history, setup.format, GAMES, setup.bans) }),
       starter: () => ({ target: 1 }),
       decider: () => ({ target: 2 }),
-      game: () => ({ ...setup.options, samePhone: setup.mode === 'local' }),
+      game: () => ({ mode: cleanStyle(setup.gameId, styleFor(setup)), samePhone: setup.mode === 'local' }),
     }[setup.kind]();
     const luck = setup.daily ? dailyRandom(setup.daily, `start ${setup.gameNumber}`) : random;
     return new Match(setup, new GameLog(rules, rules.createState({ starter: setup.starter, options, random: luck })));

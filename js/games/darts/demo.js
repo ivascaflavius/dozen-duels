@@ -20,4 +20,13 @@ export default {
     { act: flick, event: dart(-280, -170) },
   ],
   restMs: 900,
+  // 21 left: a single 11, then a 10 for exactly zero.
+  countdown: {
+    start: (rules) => ({ ...rules.createState({ starter: 'host', options: { mode: 'countdown' } }), scores: { host: 21, guest: 34 }, thrown: { host: 6, guest: 6 }, turns: { host: 2, guest: 2 } }),
+    steps: [
+      { act: flick, event: dart(-780, 0) },
+      { act: flick, event: dart(742, 241) },
+    ],
+    restMs: 900,
+  },
 };

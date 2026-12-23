@@ -26,13 +26,27 @@ export function chances({ shots, sunk, afloat }) {
   return { score, hunting: open.size === 0 };
 }
 
+// `sea` is the other player's as the computer knows it.
+function chooseCell(sea, level, random) {
+  const tried = new Set(sea.shots.map((s) => s.cell));
+  const free = ALL.filter((cell) => !tried.has(cell));
+  const { score, hunting } = chances(sea);
+  const guess = level === 'easy' ? random() < 0.65 : level === 'normal' && hunting;
+  if (guess) return pickOne(free, random);
+  const best = Math.max(...free.map((cell) => score[cell]));
+  return pickOne(free.filter((cell) => score[cell] === best), random);
+}
+
 export function chooseAiMove(view, seat, level, random) {
   if (view.phase === 'place') return { type: 'place', ships: randomLayout(random) };
-  const tried = new Set(view.theirs.shots.map((s) => s.cell));
-  const free = ALL.filter((cell) => !tried.has(cell));
-  const { score, hunting } = chances(view.theirs);
-  const guess = level === 'easy' ? random() < 0.65 : level === 'normal' && hunting;
-  if (guess) return { type: 'shoot', cell: pickOne(free, random) };
-  const best = Math.max(...free.map((cell) => score[cell]));
-  return { type: 'shoot', cell: pickOne(free.filter((cell) => score[cell] === best), random) };
+  if (view.mode !== 'salvo') return { type: 'shoot', cell: chooseCell(view.theirs, level, random) };
+  // One at a time, spreading them out as if each were going to miss.
+  let sea = view.theirs;
+  const cells = [];
+  while (cells.length < view.size) {
+    const cell = chooseCell(sea, level, random);
+    cells.push(cell);
+    sea = { ...sea, shots: [...sea.shots, { cell, hit: false }] };
+  }
+  return { type: 'salvo', cells };
 }

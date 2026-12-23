@@ -4,7 +4,7 @@
 import { h, piece } from '../../shell/dom.js';
 import { createCanvas, capture, reducedMotion, clamp, mix } from '../../shell/canvas.js';
 import { T } from '../../text.js';
-import { DARTS, VISIT, scoreAt, dartAt, isExtra } from './rules.js';
+import { DARTS, VISIT, TURNS, scoreAt, dartAt, isExtra } from './rules.js';
 import { DART, COLORS, drawBoard, drawDart, drawGauge, drawArrow, drawSight, drawPopup } from './drawing.js';
 
 const text = T.darts;
@@ -33,6 +33,7 @@ export function mount(root, { onMove }) {
   const FLIGHT_MS = calm ? 120 : 430;
   let view = null;
   let canAct = false;
+  let names = {};
   let W; let H; let R; let cx; let cy; let k; // k scales the darts with the board
   let shownDarts = []; // { x, y, tilt, at, seat } in board units
   let hold = null; // { start, points, trail, aim }
@@ -244,19 +245,21 @@ export function mount(root, { onMove }) {
 
   // ---- words and numbers, which wait for the dart to land
   function write() {
-    const late = flying ? flying.points : 0;
-    for (const seat of ['host', 'guest']) totals[seat].textContent = view.scores[seat] - (flying?.seat === seat ? late : 0);
+    for (const seat of ['host', 'guest']) totals[seat].textContent = flying?.seat === seat ? flying.before : view.scores[seat];
     const darts = flying ? view.visit.darts.slice(0, -1) : view.visit.darts;
-    const round = Math.min(DARTS / VISIT, Math.floor(view.thrown[view.visit.seat] ? (view.thrown[view.visit.seat] - 1) / VISIT : 0) + 1);
-    const wasExtra = view.thrown[view.visit.seat] > DARTS;
+    const isDown = view.mode === 'countdown';
+    const round = isDown ? Math.min(TURNS, view.turns[view.visit.seat] + (view.visit.over ? 0 : 1)) : Math.min(DARTS / VISIT, Math.floor(view.thrown[view.visit.seat] ? (view.thrown[view.visit.seat] - 1) / VISIT : 0) + 1);
+    const wasExtra = !isDown && view.thrown[view.visit.seat] > DARTS;
     const extra = wasExtra || (isExtra(view) && !view.winner);
     middle.replaceChildren(
-      h('small', {}, extra ? text.extra : text.round(round, DARTS / VISIT)),
+      h('small', {}, extra ? text.extra : text.round(round, isDown ? TURNS : DARTS / VISIT)),
       h('span', { class: `dart-visit ${view.visit.seat}` }, Array.from({ length: wasExtra ? 1 : VISIT }, (_, i) => h('i', {}, darts[i] ? String(darts[i].points) : '·'))),
     );
     if (hold) return;
     const last = released && !flying ? text[quality(released.power)] : '';
-    hint.textContent = last || (canAct && !view.thrown[view.seat] ? text.how : '');
+    const note = !isDown || flying || view.winner ? '' : view.visit.bust ? text.busted(names[view.visit.seat], view.visit.from)
+      : view.visit.over && !view.scores[view.visit.seat] ? text.lastTurn(names[view.turn]) : canAct && view.thrown[view.seat] ? text.left(view.scores[view.seat]) : '';
+    hint.textContent = note || last || (canAct && !view.thrown[view.seat] ? text.how : '');
   }
 
   return {
@@ -265,6 +268,7 @@ export function mount(root, { onMove }) {
       view = next;
       const mine = canAct;
       canAct = info.canAct;
+      names = info.names;
       if (!canAct) { hold = null; keyAim = null; }
       const thrown = view.thrown.host + view.thrown.guest;
       const seen = before ? before.thrown.host + before.thrown.guest : null;
@@ -280,7 +284,7 @@ export function mount(root, { onMove }) {
         canVibrate = mine;
         const to = { x: cx + (x / 1000) * R, y: cy + (y / 1000) * R };
         const from = released?.tip || restTip();
-        flying = { from, to, x: x / 1000, y: y / 1000, seat, points, start: performance.now(), turn: clamp(Math.atan2(to.x - from.x, from.y - to.y), -0.6, 0.6), name: text.hit(number, times) };
+        flying = { from, to, x: x / 1000, y: y / 1000, seat, points, before: before.scores[seat], start: performance.now(), turn: clamp(Math.atan2(to.x - from.x, from.y - to.y), -0.6, 0.6), name: view.visit.bust ? text.bust : text.hit(number, times) };
       }
       write();
       surface.wake();

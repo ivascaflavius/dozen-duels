@@ -1,4 +1,5 @@
-// Sea Battle rules (SPEC 4.10). Cells are numbered 0 to 63, row by row.
+// Sea Battle rules (SPEC 4.10). Cells are numbered 0 to 63, row by row. In
+// Salvo, a turn is one shot for each ship still afloat, all fired together.
 
 import { pickOne } from '../../shell/rng.js';
 
@@ -8,12 +9,12 @@ const SEATS = ['host', 'guest'];
 const other = (seat) => (seat === 'host' ? 'guest' : 'host');
 const isInt = (n, max) => Number.isInteger(n) && n >= 0 && n < max;
 
-export function createState({ starter }) {
-  return { starter, phase: 'place', turn: null, ships: { host: null, guest: null }, shots: { host: [], guest: [] }, last: null, winner: null };
+export function createState({ starter, options = {} }) {
+  return { ...(options.mode === 'salvo' && { mode: 'salvo' }), starter, phase: 'place', turn: null, ships: { host: null, guest: null }, shots: { host: [], guest: [] }, last: null, winner: null };
 }
 
 export function isValidState(s) {
-  return !!s && SEATS.includes(s.starter) && JSON.stringify(s) === JSON.stringify(createState({ starter: s.starter }));
+  return !!s && SEATS.includes(s.starter) && JSON.stringify(s) === JSON.stringify(createState({ starter: s.starter, options: { mode: s.mode } }));
 }
 
 // { x, y, across } -> the cells covered, or null if it leaves the board.
@@ -52,9 +53,29 @@ export function activeSeats(s) {
 export function legalMoves(s, seat, random = Math.random) {
   if (!activeSeats(s).includes(seat)) return [];
   if (s.phase === 'place') return [{ type: 'place', ships: randomLayout(random) }];
-  return Array.from({ length: SIZE * SIZE }, (_, cell) => cell)
-    .filter((cell) => !s.shots[seat].includes(cell))
-    .map((cell) => ({ type: 'shoot', cell }));
+  const free = Array.from({ length: SIZE * SIZE }, (_, cell) => cell).filter((cell) => !s.shots[seat].includes(cell));
+  if (s.mode !== 'salvo') return free.map((cell) => ({ type: 'shoot', cell }));
+  return [{ type: 'salvo', cells: pickSome(free, salvoSize(s, seat), random) }]; // just one example here too
+}
+
+const pickSome = (list, n, random) => {
+  const rest = [...list];
+  return Array.from({ length: Math.min(n, rest.length) }, () => rest.splice(Math.floor(random() * rest.length), 1)[0]);
+};
+// How many shots a player has this turn. The very first salvo is a small one,
+// or going first would win about two games in three.
+const OPENING = 2;
+const salvoSize = (s, seat) => (!s.last ? OPENING : Math.min(s.ships[seat].filter((ship) => !isSunk(ship, s.shots[other(seat)])).length, SIZE * SIZE - s.shots[seat].length));
+
+function fireAll(s, seat, cells) {
+  if (!Array.isArray(cells) || cells.length !== salvoSize(s, seat) || new Set(cells).size !== cells.length) return s;
+  if (!cells.every((cell) => isInt(cell, SIZE * SIZE) && !s.shots[seat].includes(cell))) return s;
+  const target = s.ships[other(seat)];
+  const shots = { ...s.shots, [seat]: [...s.shots[seat], ...cells] };
+  const down = (list) => target.filter((ship) => isSunk(ship, list));
+  const sunk = down(shots[seat]).filter((ship) => !down(s.shots[seat]).includes(ship)).map((ship) => ship.length);
+  const next = { ...s, shots, last: { seat, cells: [...cells], hits: cells.filter((cell) => target.some((ship) => ship.includes(cell))).length, sunk } };
+  return down(shots[seat]).length === target.length ? { ...next, phase: 'done', turn: null, winner: seat } : { ...next, turn: other(seat) };
 }
 
 export const prepare = (s, seat, move) => ({ ...move, seat });
@@ -70,6 +91,7 @@ export function reduce(s, event) {
     const ships = { ...s.ships, [seat]: fleet };
     return ships.host && ships.guest ? { ...s, ships, phase: 'shoot', turn: s.starter } : { ...s, ships };
   }
+  if (s.mode === 'salvo') return type === 'salvo' && s.phase === 'shoot' ? fireAll(s, seat, event.cells) : s;
   if (type !== 'shoot' || s.phase !== 'shoot' || !isInt(event.cell, SIZE * SIZE) || s.shots[seat].includes(event.cell)) return s;
   const target = s.ships[other(seat)];
   const mine = [...s.shots[seat], event.cell];
@@ -101,6 +123,7 @@ export function viewFor(s, seat) {
   const them = other(seat);
   return {
     seat,
+    ...(s.mode && { mode: s.mode, size: s.phase === 'shoot' ? salvoSize(s, seat) : 0 }),
     phase: s.phase,
     turn: s.turn,
     last: s.last,
@@ -112,7 +135,11 @@ export function viewFor(s, seat) {
   };
 }
 
-export const decisionSeconds = (s) => (s.phase === 'place' ? 60 : 30);
+export const decisionSeconds = (s) => (s.phase === 'place' ? 60 : s.mode === 'salvo' ? 45 : 30);
+// Time to see how a whole salvo went.
+const isSalvo = (s) => s.mode === 'salvo' && s.phase === 'shoot' && !!s.last;
+export const passDelay = (s) => (isSalvo(s) ? 3200 : 1500);
+export const computerPause = (s) => (isSalvo(s) ? 2200 : 700);
 
 export const timeoutMove = (s, seat, random) => pickOne(legalMoves(s, seat, random), random);
-export const soundFor = (s, event) => (event.type === 'place' ? 'place' : s.last.sunk ? 'sunk' : s.last.hit ? 'hit' : 'splash');
+export const soundFor = (s, event) => (event.type === 'place' ? 'place' : (event.type === 'salvo' ? s.last.sunk.length : s.last.sunk) ? 'sunk' : s.last.hit || s.last.hits ? 'hit' : 'splash');

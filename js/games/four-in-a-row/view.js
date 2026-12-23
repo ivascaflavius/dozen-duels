@@ -1,7 +1,7 @@
 import { h } from '../../shell/dom.js';
-import { disc3d } from '../../shell/icons.js';
+import { disc3d, sign } from '../../shell/icons.js';
 import { T } from '../../text.js';
-import { COLS, ROWS, landing } from './rules.js';
+import { COLS, ROWS, MOVE_LIMIT, landing, canPop } from './rules.js';
 
 const text = T.fourInARow;
 
@@ -14,7 +14,11 @@ export function mount(root, { onMove }) {
   const tops = Array.from({ length: COLS }, (_, col) => h('button', { class: 'four-top', type: 'button', 'aria-label': text.column(col + 1), onclick: (e) => { if (e.detail === 0) drop(col); } }));
   const cells = Array.from({ length: COLS * ROWS }, () => h('span', { class: 'four-cell' }));
   const area = h('div', { class: 'four' }, h('div', { class: 'four-tops' }, tops), h('div', { class: 'four-board board' }, cells));
-  root.append(h('div', { class: 'center-area' }, area));
+  // Pop Out: an arrow under each of your own discs in the bottom row.
+  const arrows = Array.from({ length: COLS }, (_, col) => h('button', { class: 'four-pop', type: 'button', 'aria-label': text.pop(col + 1), onclick: () => { if (canAct && canPop(view.board, view.seat, col)) onMove({ type: 'pop', col }); } }, sign('countdown')));
+  const pops = h('div', { class: 'four-pops' }, arrows);
+  const note = h('p', { class: 'hint' });
+  root.append(h('div', { class: 'center-area' }, area, pops, note));
 
   function aim(col) {
     if (aimed === col) return;
@@ -37,16 +41,30 @@ export function mount(root, { onMove }) {
   return {
     update(next, info) {
       const first = !view;
+      const before = view?.board;
       view = next;
       canAct = info.canAct;
       if (!canAct) aim(null);
       area.classList.toggle('open', canAct);
       tops.forEach((el, col) => { el.disabled = !canAct || landing(view.board, col) < 0; });
+      const isPopOut = view.mode === 'popout';
+      const popped = isPopOut && !first && view.board !== before ? view.popped : null;
+      pops.hidden = !isPopOut;
+      note.hidden = !isPopOut;
+      note.textContent = isPopOut && !view.winner && MOVE_LIMIT - view.moves <= 10 ? text.movesLeft(MOVE_LIMIT - view.moves) : '';
+      arrows.forEach((el, col) => {
+        const can = canAct && canPop(view.board, view.seat, col);
+        el.disabled = !can;
+        el.classList.toggle('can', can);
+        el.querySelector('.disc')?.remove();
+        if (col === popped) { const gone = disc3d(before[(ROWS - 1) * COLS + col]); gone.classList.add('popped'); el.append(gone); }
+      });
+      if (popped !== null) cells.forEach((el, i) => { if (i % COLS === popped) el.replaceChildren(); });
       cells.forEach((el, i) => {
         const owner = view.board[i];
         if (owner && !el.firstChild) {
           const disc = disc3d(owner);
-          if (!first) { disc.classList.add('falling'); disc.style.setProperty('--rows', Math.floor(i / COLS) + 1); }
+          if (!first) { disc.classList.add('falling'); disc.style.setProperty('--rows', i % COLS === popped ? 1 : Math.floor(i / COLS) + 1); }
           el.append(disc);
         }
         el.classList.toggle('last', i === view.last && !view.line);

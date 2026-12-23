@@ -4,10 +4,10 @@
 
 import { T } from './text.js';
 import { h, piece, pinned } from './shell/dom.js';
-import { gameIcon, sign, labeled } from './shell/icons.js';
+import { gameIcon, sign, labeled, emblem, styleSign } from './shell/icons.js';
 import { playSound, playMusic } from './shell/audio.js';
 import { getFriends, findFriend, rememberFriend, forgetFriend, pairKeyFor, pairRoom, pairRole } from './shell/friends.js';
-import { GAMES, loadGame, loadDemo, isGame, isListed } from './games/index.js';
+import { GAMES, CLASSIC, loadGame, loadDemo, isGame, isListed, stylesOf, cleanStyle } from './games/index.js';
 import { Match, openingStep } from './shell/match.js';
 import { FORMATS, PLAYLIST_MIN, PLAYLIST_MAX } from './shell/series.js';
 import { createDemo } from './shell/demo.js';
@@ -26,6 +26,7 @@ import { dayOf, dailyGames, dailyResult, saveDaily } from './shell/daily.js';
 import { createReactions } from './shell/reactions.js';
 import { styleButtons } from './shell/hands.js';
 import { FACE_OFF_MS } from './shell/throw.js';
+import { createLogo } from './shell/logo.js';
 import { createExtras } from './extras.js';
 
 const app = document.getElementById('app');
@@ -37,7 +38,7 @@ const RETURN_SECONDS = 45;
 const RESULT_DELAY_MS = 1600;
 const REJOIN_WITHIN_MS = 5 * 60 * 1000; // reopened this soon: go straight back in
 
-let screen = 'menu'; // menu | daily | records | about | setup | join | waiting | connecting | meeting | game
+let screen = 'menu'; // menu | daily | records | setup | join | waiting | connecting | meeting | game
 let setupMode = 'computer'; // computer | local | host
 let dialogs = []; // opened by the player, on top of anything the match shows
 let joinCode = '';
@@ -52,24 +53,28 @@ let heard = null; // { key, count, canAct }: which events have already been hear
 
 // ---------------------------------------------------------------- small pieces
 const button = (icon, words, onclick, className = '') => h('button', { class: `btn ${className}`, type: 'button', onclick }, labeled(icon, words));
+// Every dialog that's only for looking ends with the same one. Green is kept
+// for going ahead with something.
+const closeButton = () => button('close', T.close, closeDialog, 'quiet');
 const fieldLabel = (icon, words) => h('span', { class: 'field-label' }, icon && sign(icon), words);
 
 const CHOICE_SIGNS = {
   single: 'one', quick5: 'bolt', ten: 'trophy', dozen: 'star', playlist: 'list', easy: 'easy', normal: 'normal', hard: 'hard',
-  vanishing: 'wait', classic: 'grid', auto: 'auto', light: 'light', dark: 'dark', first: 'one', always: 'check', never: 'close',
+  auto: 'auto', light: 'light', dark: 'dark', first: 'one', always: 'check', never: 'close',
 };
 
-function choices(label, options, current, onPick) {
+function choices(label, options, current, onPick, signFor = (value) => CHOICE_SIGNS[value]) {
   return h('div', { class: 'field' }, fieldLabel(null, label),
     h('div', { class: 'choices', role: 'group', 'aria-label': label }, Object.entries(options).map(([value, name]) => h('button', {
       class: `choice${value === current ? ' on' : ''}`, type: 'button', 'aria-pressed': String(value === current), onclick: () => onPick(value),
-    }, labeled(CHOICE_SIGNS[value], name)))));
+    }, labeled(signFor(value), name)))));
 }
 
-// Tic-Tac-Toe's two styles.
-const styleField = (label = T.setup.style) => [
-  choices(label, T.setup.modes, getSettings().mode, (mode) => { changeSettings({ mode }); render(); }),
-  h('p', { class: 'note' }, T.setup.modeHints[getSettings().mode]),
+// The styles of a game that has more than one. The last one used is kept.
+const styleNow = (gameId) => cleanStyle(gameId, getSettings().styles?.[gameId]);
+const styleField = (gameId, label = T.setup.style) => stylesOf(gameId) && [
+  choices(label, Object.fromEntries(stylesOf(gameId).map((mode) => [mode, T.styles[gameId][mode].name])), styleNow(gameId), (mode) => { changeSettings({ styles: { ...getSettings().styles, [gameId]: mode } }); render(); }, styleSign),
+  h('p', { class: 'note' }, T.styles[gameId][styleNow(gameId)].hint),
 ];
 
 const gameTiles = (current, onPick) => h('div', { class: 'tiles small-tiles' }, GAMES.map(({ id, type }) => h('button', {
@@ -95,18 +100,18 @@ function nameField(label, key, placeholder) {
 // What's picked on the setup screen: { format, game, options, playlist }.
 // `game` is whatever opens the match, which isn't always a game.
 function chosenMatch() {
-  const { game, mode } = getSettings();
+  const { game } = getSettings();
   const format = formatNow();
   if (format !== 'single') {
     const playlist = format === 'playlist' ? playlistNow() : null;
-    return { format, game: openingStep({ format, playlist }), options: playlist?.includes('tic-tac-toe') ? { mode } : {}, playlist };
+    return { format, game: openingStep({ format, playlist }), options: playlist ? { modes: Object.fromEntries(playlist.filter(stylesOf).map((id) => [id, styleNow(id)])) } : {}, playlist };
   }
   const id = isListed(game) ? game : GAMES[0].id;
-  return { format, game: id, options: optionsFor(id, mode), playlist: null };
+  return { format, game: id, options: optionsFor(id), playlist: null };
 }
 const formatNow = () => (Object.hasOwn(FORMATS, getSettings().format) ? getSettings().format : 'quick5');
 const playlistNow = () => (Array.isArray(getSettings().playlist) ? getSettings().playlist : []).filter(isListed).slice(0, PLAYLIST_MAX);
-const optionsFor = (gameId, mode = getSettings().mode) => (gameId === 'tic-tac-toe' ? { mode } : {});
+const optionsFor = (gameId, mode = styleNow(gameId)) => (stylesOf(gameId) ? { mode } : {});
 // Online, your own side is always "You", as it is against the computer.
 const shownNames = () => (online ? { ...session.match.names, [session.link.seat]: T.you } : session.match.names);
 const nameOf = (seat) => shownNames()[seat];
@@ -178,15 +183,19 @@ function startSession(setup) {
 }
 
 // ---- quick help
-function needsHelp(gameId) {
+// Each style is explained the first time too.
+const helpKey = (gameId, mode = CLASSIC) => (mode === CLASSIC ? gameId : `${gameId}-${mode}`);
+function needsHelp(gameId, mode) {
   const { help, helped } = getSettings();
-  return help === 'always' || (help !== 'never' && !helped.includes(gameId));
+  return help === 'always' || (help !== 'never' && !helped.includes(helpKey(gameId, mode)));
+}
+function helpSeen(key) {
+  const { helped } = getSettings();
+  if (!helped.includes(key)) changeSettings({ helped: [...helped, key] });
 }
 
 function ready() {
-  const { gameId } = session.match;
-  const { helped } = getSettings();
-  if (!helped.includes(gameId)) changeSettings({ helped: [...helped, gameId] });
+  helpSeen(helpKey(session.match.gameId, session.match.state.mode));
   session.doneReading();
 }
 
@@ -194,8 +203,7 @@ function ready() {
 function tryGame(gameId) {
   dialogs = [];
   startMatch('computer', { format: 'single', game: gameId, options: optionsFor(gameId), playlist: null });
-  const { helped } = getSettings();
-  if (!helped.includes(gameId)) changeSettings({ helped: [...helped, gameId] });
+  helpSeen(helpKey(gameId, styleNow(gameId)));
 }
 
 // The card's animation keeps running while the rest of the screen is redrawn.
@@ -217,9 +225,9 @@ function stopDemo() {
   demo = null;
 }
 
-function helpCard(gameId, mode = optionsFor(gameId).mode) {
-  const lines = T.help.lines[mode === 'classic' ? `${gameId}-classic` : gameId];
-  return [h('h2', {}, T.games[gameId].name), demoFor(gameId, mode), h('ol', { class: 'rules' }, lines.map((line) => h('li', {}, line)))];
+function helpCard(gameId, mode = styleNow(gameId)) {
+  const lines = T.help.lines[helpKey(gameId, mode)];
+  return [h('h2', {}, T.games[gameId].name, mode !== CLASSIC && `: ${T.styles[gameId][mode].name}`), demoFor(gameId, mode), h('ol', { class: 'rules' }, lines.map((line) => h('li', {}, line)))];
 }
 
 function saveMatch(match) {
@@ -445,18 +453,19 @@ function pause() {
 
 // Another single game with the same person.
 function playAnother(gameId, mode = null) {
-  if (gameId === 'tic-tac-toe' && !mode) { openDialog('style'); return; }
+  if (stylesOf(gameId) && !mode) { openDialog('style', { gameId }); return; }
   dialogs = [];
   session.playAgain({ gameId, options: optionsFor(gameId, mode) });
 }
 
 // ---------------------------------------------------------------- menu screens
+const logo = createLogo();
 const SCREENS = {
   menu() {
     const local = loadSlot('local');
     const rejoinable = loadSlot('online');
     return h('div', { class: 'page menu' },
-      h('header', { class: 'logo' }, h('div', { class: 'logo-pieces' }, piece('host'), piece('guest')), h('h1', {}, T.title), h('p', {}, T.tagline)),
+      h('header', { class: 'logo' }, logo.el, h('h1', {}, T.title), h('p', {}, T.tagline)),
       h('nav', { class: 'stack' },
         rejoinable && !rejoinable.over && button('play', T.menu.continueOnline, rejoin, 'primary'),
         Updates.updateReady() && button('again', T.menu.update, async () => { if (!await Updates.switchToUpdate()) openDialog('tabs'); }),
@@ -468,7 +477,7 @@ const SCREENS = {
         button('computer', T.menu.computer, () => { setupMode = 'computer'; go('setup'); }),
         h('div', { class: 'row' }, button('calendar', T.menu.daily, () => go('daily'), dailyResult(dayOf()) ? 'done' : ''), button('trophy', T.menu.records, () => go('records'))),
         getSettings().finished && !getSettings().installLater && Updates.canInstall() && button('install', T.menu.install, () => openDialog('install')),
-        h('div', { class: 'row small' }, button('help', T.menu.help, () => openDialog('help'), 'quiet'), button('settings', T.menu.settings, () => openDialog('settings'), 'quiet'), button('info', T.menu.about, () => go('about'), 'quiet'))));
+        h('div', { class: 'row small' }, button('help', T.menu.help, () => openDialog('help'), 'quiet'), button('settings', T.menu.settings, () => openDialog('settings'), 'quiet'), button('info', T.menu.about, () => openDialog('about'), 'quiet'))));
   },
 
   setup() {
@@ -485,7 +494,7 @@ const SCREENS = {
       format === 'playlist' && playlistField((playlist) => change({ playlist })),
       single && h('div', { class: 'field' }, h('span', { class: 'field-label' }, T.setup.game), gameTiles(s.game, (game) => change({ game }))),
       single && h('p', { class: 'note' }, T.games[s.game].how),
-      (single ? s.game === 'tic-tac-toe' : format === 'playlist' && playlistNow().includes('tic-tac-toe')) && styleField(single ? T.setup.style : T.setup.playlistStyle),
+      single ? styleField(s.game) : format === 'playlist' && [...new Set(playlistNow())].map((id) => styleField(id, T.setup.styleOf(T.games[id].name))),
       setupMode === 'computer' && choices(T.setup.level, T.setup.levels, s.level, (level) => change({ level })),
       setupMode !== 'computer' && nameField(T.setup.yourName, 'name', 'Player'),
       setupMode === 'local' && nameField(T.setup.rivalName, 'rivalName', T.setup.rivalDefault),
@@ -644,7 +653,20 @@ function matchDialog() {
 
 const titleFor = (winner, [you, them, named]) => (session.mode === 'local' ? named(nameOf(winner)) : winner === session.viewer ? you : them);
 const forfeitLine = (forfeit) => forfeit && h('p', {}, T.result.forfeit[forfeit.reason](nameOf(forfeit.seat)));
-const scoreLine = ({ host, guest }) => h('p', { class: 'headline' }, `${nameOf('host')} ${host} – ${guest} ${nameOf('guest')}`);
+// Both players side by side, the one who's ahead standing out.
+const scoreboard = (score, note = null) => h('div', { class: 'scoreboard' }, ['host', 'guest'].map((seat) => h('div', { class: `score-side ${seat}${score[seat] > score[seat === 'host' ? 'guest' : 'host'] ? ' ahead' : ''}` },
+  h('span', {}, piece(seat), h('span', { class: 'score-name' }, nameOf(seat))), h('b', {}, String(score[seat])))), note && h('small', {}, note));
+
+// The trophy or medal and the words for it. On a shared phone somebody
+// always wins, so nobody is told they lost.
+function verdict(winner, titles) {
+  const kind = winner === 'draw' ? 'draw' : session.mode === 'local' || winner === session.viewer ? 'win' : 'lose';
+  const seat = kind === 'win' ? winner : kind === 'lose' ? session.viewer : 'host';
+  return [
+    h('div', { class: 'emblem-spot' }, emblem(kind, seat), kind === 'win' && h('div', { class: 'confetti', 'aria-hidden': 'true' }, Array.from({ length: 16 }, (_, i) => h('i', { style: `--i:${i}` })))),
+    h('h2', { class: `verdict-${kind}` }, winner === 'draw' ? T.result.draw : titleFor(winner, titles)),
+  ];
+}
 
 // Between the games of a series.
 function gameResult(match) {
@@ -652,11 +674,10 @@ function gameResult(match) {
   const won = match.pointsJustWon();
   const chooser = nameOf(match.nextChooser);
   return [
-    outcome.winner !== 'draw' && piece(outcome.winner),
-    h('h2', {}, outcome.winner === 'draw' ? T.result.draw : titleFor(outcome.winner, [T.result.youWin, T.result.youLose, T.result.wins])),
+    verdict(outcome.winner, [T.result.youWin, T.result.youLose, T.result.wins]),
     forfeitLine(outcome.forfeit),
     h('p', { class: 'points' }, outcome.winner === 'draw' ? T.series.each(won.host) : `${nameOf(outcome.winner)}: ${T.series.points(won[outcome.winner])}`),
-    scoreLine(match.score()),
+    scoreboard(match.score()),
     h('p', { class: 'note' }, match.needsDecider ? T.series.level : match.nextUp ? T.series.upNext(T.games[match.nextUp].name) : chooser === T.you ? T.series.nextYou : T.series.next(chooser)),
     canReact() && reactions.row(),
     button('next', T.series.continue, () => session.advance(), 'primary'),
@@ -672,13 +693,12 @@ function finalResult(match, link, end) {
   const counted = match.daily && dailyResult(match.daily);
   const titles = match.isSeries ? [T.series.winYou, T.series.loseYou, T.series.win] : [T.result.youWin, T.result.youLose, T.result.wins];
   return [
-    end.winner !== 'draw' && piece(end.winner),
-    h('h2', {}, end.winner === 'draw' ? T.result.draw : titleFor(end.winner, titles)),
+    verdict(end.winner, titles),
     forfeitLine(end.forfeit),
     end.decider && h('p', {}, T.series.byDecider),
     // This game's own score comes first; the running count stays in the background.
     !match.isSeries && !end.forfeit && outcome.detail && h('p', { class: 'headline' }, `${T.result.detail[match.gameId]}: ${outcome.detail}`),
-    match.isSeries ? scoreLine(match.score()) : h('p', { class: 'note' }, T.game.gamesWon(nameOf('host'), totals.host, totals.guest, nameOf('guest'), totals.draw)),
+    match.isSeries ? scoreboard(match.score()) : scoreboard(totals, T.game.gamesWon(totals.draw)),
     match.isSeries && h('ol', { class: 'summary' }, match.results().map(({ gameId, winner }) => h('li', {}, gameIcon(gameId), h('span', {}, T.games[gameId].name), h('b', {}, winner === 'draw' ? T.series.drawn : nameOf(winner))))),
     match.isSeries && totals.host + totals.guest > 1 && h('p', { class: 'note' }, T.series.matches(nameOf('host'), totals.host, totals.guest, nameOf('guest'))),
     counted && (counted.id === match.id ? extras.shareButton(match.daily, counted) : h('p', { class: 'note' }, T.daily.first)),
@@ -692,7 +712,7 @@ function finalResult(match, link, end) {
   ];
 }
 
-const extras = createExtras({ button, go, render, openDialog, closeDialog, startDaily, savedDaily });
+const extras = createExtras({ button, closeButton, go, render, openDialog, closeDialog, startDaily, savedDaily });
 Object.assign(SCREENS, extras.screens);
 
 const DIALOGS = {
@@ -703,13 +723,13 @@ const DIALOGS = {
     button('leave', T.pause.leave, askToLeave, 'quiet')],
 
   // Before a game, for whoever hasn't played it on this phone.
-  rules: () => [...helpCard(session.match.gameId, session.match.state.mode || 'vanishing'), online && h('p', { class: 'note' }, T.help.soon), button('check', T.help.ready, ready, 'primary')],
+  rules: () => [...helpCard(session.match.gameId, session.match.state.mode || CLASSIC), online && h('p', { class: 'note' }, T.help.soon), button('check', T.help.ready, ready, 'primary')],
 
-  help: () => [h('h2', {}, T.help.title), h('p', { class: 'note' }, T.help.pick), gameTiles(null, (gameId) => openDialog('card', { gameId })), button('close', T.close, closeDialog, 'quiet')],
+  help: () => [h('h2', {}, T.help.title), h('p', { class: 'note' }, T.help.pick), gameTiles(null, (gameId) => openDialog('card', { gameId })), closeButton()],
 
   card: ({ gameId }) => (session
-    ? [...helpCard(gameId, session.match.state.mode || 'vanishing'), button('check', T.help.done, closeDialog, 'primary')]
-    : [...helpCard(gameId), gameId === 'tic-tac-toe' && styleField(), button('computer', T.help.try, () => tryGame(gameId), 'primary'), button('games', T.help.another, closeDialog, 'quiet')]),
+    ? [...helpCard(gameId, session.match.state.mode || CLASSIC), closeButton()]
+    : [...helpCard(gameId), styleField(gameId), button('computer', T.help.try, () => tryGame(gameId), 'primary'), button('games', T.help.another, closeDialog, 'quiet')]),
 
   // The clock doesn't stop for this one.
   running: () => [h('h2', {}, T.pause.running), button('play', T.pause.resume, closeDialog, 'primary'), button('leave', T.pause.leave, askToLeave, 'quiet')],
@@ -739,10 +759,10 @@ const DIALOGS = {
 
   pick: () => [h('h2', {}, T.result.pickGame), gameTiles(session.match.gameId, playAnother), button('close', T.cancel, closeDialog, 'quiet')],
 
-  style: () => [h('h2', {}, T.result.pickStyle), styleButtons((mode) => playAnother('tic-tac-toe', mode)), button('back', T.back, closeDialog, 'quiet')],
+  style: ({ gameId }) => [h('h2', {}, T.result.pickStyle), styleButtons(gameId, (mode) => playAnother(gameId, mode)), button('back', T.back, closeDialog, 'quiet')],
 
   failed: ({ reason }) => [h('h2', {}, T.online.failedTitle), h('p', {}, T.online.failures[reason] || T.online[reason]),
-    button('close', T.close, closeDialog, 'primary'), button('signal', T.online.details, () => openDialog('details'))],
+    button('signal', T.online.details, () => openDialog('details')), closeButton()],
 
   settings() {
     const s = getSettings();
@@ -762,7 +782,7 @@ const DIALOGS = {
         getFriends().map(({ id, name }) => h('div', { class: 'friend' }, h('span', {}, name), h('button', { class: 'btn', type: 'button', 'aria-label': T.settings.removeLabel(name), onclick: () => { forgetFriend(id); render(); } }, labeled('trash', T.settings.remove))))),
       !session && Updates.canInstall() && button('install', T.menu.install, () => openDialog('install')),
       button('signal', T.online.details, () => openDialog('details')),
-      button('close', T.close, closeDialog, 'primary')];
+      closeButton()];
   },
 
   details() {
@@ -774,14 +794,16 @@ const DIALOGS = {
       try { await navigator.clipboard.writeText(Diagnostics.asText()); copy.replaceChildren(...labeled('check', text.copied)); } catch (err) { copy.replaceChildren(...labeled('close', text.copyFailed)); }
     });
     return [h('h2', {}, text.title), h('dl', {}, rows.map(([k, v]) => [h('dt', {}, k), h('dd', {}, String(v))])),
-      h('pre', {}, d.notes.join('\n')), h('p', { class: 'note' }, text.private), copy, button('close', T.close, closeDialog, 'primary')];
+      h('pre', {}, d.notes.join('\n')), h('p', { class: 'note' }, text.private), copy, closeButton()];
   },
 };
 
 const currentDialog = () => dialogs.at(-1)?.kind || matchDialog();
 
 // Dialogs that can be longer than a phone, with how many buttons stay in view.
-const PINNED = { settings: 1, details: 1, help: 1, pick: 1, rules: 1, card: 2, result: 3, backup: 1, restore: 1, install: 2 };
+const PINNED = { settings: 1, about: 1, details: 1, help: 1, pick: 1, rules: 1, card: 2, result: 3, backup: 1, restore: 1, install: 2 };
+// Dialogs that a tap outside also closes. Not a paused game, a result or a question.
+const LOOSE = ['settings', 'about', 'details', 'help', 'card', 'pick', 'style', 'backup', 'restore', 'install', 'tabs', 'failed'];
 const scroller = (root) => root.querySelector('.scroll') || root.querySelector('.sheet') || root.firstElementChild;
 
 let shownDialog = null;
@@ -795,7 +817,13 @@ function drawDialog() {
   const isNew = shownDialog !== kind;
   if (!isNew) content.classList.add('steady');
   const scroll = isNew ? 0 : scroller(overlay)?.scrollTop || 0;
-  overlay.replaceChildren(h('div', { class: `backdrop behind-${kind}` }, content));
+  const backdrop = h('div', { class: `backdrop behind-${kind}` }, content);
+  if (LOOSE.includes(kind)) {
+    let pressed = false; // a slider dragged off the dialog doesn't count
+    backdrop.addEventListener('pointerdown', (e) => { pressed = e.target === backdrop; });
+    backdrop.addEventListener('click', (e) => { if (pressed && e.target === backdrop) closeDialog(); });
+  }
+  overlay.replaceChildren(backdrop);
   scroller(overlay).scrollTop = scroll;
   if (isNew) content.focus();
   shownDialog = kind;
@@ -815,12 +843,14 @@ function render({ dialogs: redrawDialog = true } = {}) {
     const top = shownPage === name ? scroller(app)?.scrollTop || 0 : 0;
     const listed = app.querySelectorAll('.chip').length;
     app.replaceChildren(page);
+    if (name === 'menu') logo.begin();
     scroller(app).scrollTop = top;
     if (shownPage === name && page.querySelectorAll('.chip').length > listed) page.querySelector('.playlist').scrollLeft = 9999;
     shownPage = name;
   }
   if (redrawDialog) drawDialog();
   app.inert = !!currentDialog();
+  document.body.classList.toggle('playing', screen === 'game');
   playMusic(...tune());
   keepAwake(screen === 'game' || screen === 'waiting' || screen === 'connecting');
   navigation.refresh();
@@ -876,6 +906,7 @@ function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   document.addEventListener('click', (e) => { if (e.target.closest('.btn, .choice, .pause, .small-tiles .tile')) playSound('tap'); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !session && !online) Updates.lookForUpdate(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && LOOSE.includes(currentDialog())) closeDialog(); });
   window.addEventListener('hashchange', openJoinLink);
   Updates.startUpdates(() => { if (screen === 'menu') render({ dialogs: false }); });
   if (openJoinLink()) return;

@@ -34,7 +34,7 @@ export function mount(root, { onMove, playSound, redraw = () => {} }) {
 
   const wins = () => h('span', { class: 'pips' }, `${view.wins.host} – ${view.wins.guest}`);
 
-  const round = (n) => `${T.setup.modes[view.mode]} · ${text.round(n)}`;
+  const round = (n) => `${T.styles['tic-tac-toe'][view.mode].name} · ${text.round(n)}`;
   const showThrow = (on) => { board.classList.toggle('hidden', on); hint.classList.toggle('hidden', on); panel.el.classList.toggle('hidden', !on); };
 
   function draw() {

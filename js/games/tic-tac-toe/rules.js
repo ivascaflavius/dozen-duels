@@ -17,7 +17,7 @@ const freshRound = (starter) => ({ marks: { host: [], guest: [] }, placed: 0, tu
 
 export function createState({ starter, options = {}, random }) {
   return {
-    mode: options.mode === 'classic' ? 'classic' : 'vanishing',
+    mode: options.mode === 'vanishing' ? 'vanishing' : 'classic',
     starter,
     coinToss: options.samePhone ? pickOne(SEATS, random) : null,
     phase: 'play', // play | throw | done

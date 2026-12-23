@@ -157,7 +157,7 @@ function film(rules, demo) {
         await wait(step.select ? 100 : REST_MS);
       }
       finger.classList.remove('on');
-      await wait(END_MS);
+      await wait(demo.endMs ?? END_MS);
     }
   }
   run();

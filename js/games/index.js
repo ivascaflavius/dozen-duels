@@ -1,18 +1,18 @@
 // The list of games. Only names and details live here; a game's own code is
-// loaded when it's chosen.
+// loaded when it's chosen. `styles` are ways to play it, the usual one first.
 
 export const GAMES = [
-  { id: 'tic-tac-toe', type: 'quick', load: () => import('./tic-tac-toe/index.js') },
-  { id: 'four-in-a-row', type: 'quick', load: () => import('./four-in-a-row/index.js') },
+  { id: 'tic-tac-toe', type: 'quick', styles: ['classic', 'vanishing'], load: () => import('./tic-tac-toe/index.js') },
+  { id: 'four-in-a-row', type: 'quick', styles: ['classic', 'popout'], load: () => import('./four-in-a-row/index.js') },
   { id: 'dots-and-boxes', type: 'quick', load: () => import('./dots-and-boxes/index.js') },
   { id: 'nine-mens-morris', type: 'strategy', load: () => import('./nine-mens-morris/index.js') },
   { id: 'reversi', type: 'strategy', load: () => import('./reversi/index.js') },
   { id: 'checkers', type: 'strategy', load: () => import('./checkers/index.js') },
   { id: 'pig', type: 'luck', load: () => import('./pig/index.js') },
-  { id: 'memory-match', type: 'luck', load: () => import('./memory-match/index.js') },
+  { id: 'memory-match', type: 'luck', styles: ['classic', 'shuffle'], load: () => import('./memory-match/index.js') },
   { id: 'dominoes', type: 'hidden', load: () => import('./dominoes/index.js') },
-  { id: 'sea-battle', type: 'hidden', load: () => import('./sea-battle/index.js') },
-  { id: 'darts', type: 'skill', load: () => import('./darts/index.js') },
+  { id: 'sea-battle', type: 'hidden', styles: ['classic', 'salvo'], load: () => import('./sea-battle/index.js') },
+  { id: 'darts', type: 'skill', styles: ['classic', 'countdown'], load: () => import('./darts/index.js') },
   { id: 'shooting-gallery', type: 'skill', load: () => import('./shooting-gallery/index.js') },
 ];
 
@@ -28,6 +28,10 @@ const loaded = new Map();
 const find = (id) => [...GAMES, ...STEPS].find((game) => game.id === id);
 
 export const isListed = (id) => GAMES.some((game) => game.id === id);
+export const CLASSIC = 'classic';
+// The styles of a game that has more than one, or null.
+export const stylesOf = (id) => GAMES.find((game) => game.id === id)?.styles || null;
+export const cleanStyle = (id, mode) => (stylesOf(id)?.includes(mode) ? mode : CLASSIC);
 export const isGame = (id) => !!find(id);
 
 export async function loadGame(id) {

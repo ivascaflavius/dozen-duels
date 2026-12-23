@@ -14,11 +14,12 @@ export function mount(root, { onMove }) {
     return [seat, { done, risk, number, el: h('div', { class: 'track' }, piece(seat), h('div', { class: 'track-bar' }, done, risk), number) }];
   }));
   const die = h('div', { class: 'die-spot' });
+  const tray = h('div', { class: 'tray felt' }, die);
   const pot = h('p', { class: 'pot' });
   const message = h('p', { class: 'hint', 'aria-live': 'polite' });
   const roll = h('button', { class: 'btn primary', type: 'button', onclick: () => onMove({ type: 'roll' }) }, labeled('dice', text.roll));
   const bank = h('button', { class: 'btn', type: 'button', onclick: () => onMove({ type: 'bank' }) });
-  root.append(h('div', { class: 'pig' }, bars.host.el, bars.guest.el, die, pot, message, h('div', { class: 'row' }, bank, roll)));
+  root.append(h('div', { class: 'pig' }, bars.host.el, bars.guest.el, tray, pot, message, h('div', { class: 'row' }, bank, roll)));
 
   function say({ last, lastChance, seat, turn }, names) {
     if (last?.type === 'bust') return text.bust(names[last.seat], last.points);

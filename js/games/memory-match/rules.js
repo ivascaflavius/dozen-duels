@@ -1,27 +1,28 @@
-// Memory Match rules (SPEC 4.8). 24 cards, 12 pairs.
+// Memory Match rules (SPEC 4.8). 24 cards, 12 pairs. In Shuffle, two cards that
+// don't match swap places.
 
 import { pickOne } from '../../shell/rng.js';
 
 export const PAIRS = 12;
-export const computerPause = 1500; // time to see the cards
+export const computerPause = (s) => (s.last?.swapped ? 2400 : 1500); // time to see the cards
 export const CARDS = PAIRS * 2;
 const SEATS = ['host', 'guest'];
 const other = (seat) => (seat === 'host' ? 'guest' : 'host');
 
-export function createState({ starter, random }) {
+export function createState({ starter, options = {}, random }) {
   const deck = Array.from({ length: CARDS }, (_, i) => i % PAIRS);
   for (let i = CARDS - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1));
     [deck[i], deck[j]] = [deck[j], deck[i]];
   }
   // open: the first card of a turn. last: the pair just turned.
-  return { starter, turn: starter, deck, owners: Array(CARDS).fill(null), open: null, last: null, flips: [] };
+  return { ...(options.mode === 'shuffle' && { mode: 'shuffle' }), starter, turn: starter, deck, owners: Array(CARDS).fill(null), open: null, last: null, flips: [] };
 }
 
 export function isValidState(s) {
   if (!s || !SEATS.includes(s.starter) || !Array.isArray(s.deck) || s.deck.length !== CARDS) return false;
   if (Array.from({ length: PAIRS }, (_, face) => s.deck.filter((f) => f === face).length).some((n) => n !== 2)) return false;
-  return JSON.stringify(s) === JSON.stringify({ ...createState({ starter: s.starter, random: Math.random }), deck: s.deck });
+  return JSON.stringify(s) === JSON.stringify({ ...createState({ starter: s.starter, options: { mode: s.mode }, random: Math.random }), deck: s.deck });
 }
 
 const isOver = (s) => !s.owners.includes(null);
@@ -40,11 +41,15 @@ export function reduce(s, event) {
   const flips = [...s.flips, card];
   if (s.open === null) return { ...s, flips, open: card, last: null };
   const matched = s.deck[card] === s.deck[s.open];
+  const swapped = s.mode === 'shuffle' && !matched;
+  // Every earlier sighting moves with its card, so what's known stays true.
+  const after = (place) => (!swapped ? place : place === card ? s.open : place === s.open ? card : place);
   return {
     ...s,
-    flips,
+    deck: swapped ? s.deck.map((_, place) => s.deck[after(place)]) : s.deck,
+    flips: flips.map(after),
     open: null,
-    last: { seat, cards: [s.open, card], matched },
+    last: { seat, cards: [s.open, card], matched, ...(swapped && { swapped }) },
     owners: matched ? s.owners.map((owner, i) => (i === card || i === s.open ? seat : owner)) : s.owners,
     turn: matched ? seat : other(seat),
   };

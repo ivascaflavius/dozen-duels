@@ -41,7 +41,7 @@ test('matching picks are thrown again', () => {
 });
 
 test('vanishing: the fourth mark removes the oldest, whose square stays closed that turn', () => {
-  let s = mark(start(), 0, 1, 2, 3, 4, 5); // host 0 2 4, guest 1 3 5
+  let s = mark(start({ mode: 'vanishing' }), 0, 1, 2, 3, 4, 5); // host 0 2 4, guest 1 3 5
   assert.equal(T.viewFor(s, 'guest').fading, 0);
   assert.equal(T.reduce(s, { type: 'mark', seat: 'host', cell: 0 }), s);
   s = mark(s, 7);
@@ -49,12 +49,12 @@ test('vanishing: the fourth mark removes the oldest, whose square stays closed t
 });
 
 test('vanishing: a line using the oldest mark no longer counts', () => {
-  const s = mark(start(), 0, 3, 1, 4, 8, 6, 2); // host had 0 1 8 and plays 2, losing 0
+  const s = mark(start({ mode: 'vanishing' }), 0, 3, 1, 4, 8, 6, 2); // host had 0 1 8 and plays 2, losing 0
   assert.equal(s.round, 1);
 });
 
 test('vanishing: 40 marks is a drawn round', () => {
-  const s = { ...start(), placed: 39 };
+  const s = { ...start({ mode: 'vanishing' }), placed: 39 };
   assert.equal(mark(s, 4).lastRound.winner, null);
 });
 

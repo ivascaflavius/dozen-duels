@@ -1,6 +1,7 @@
 import { h } from '../../shell/dom.js';
 import { labeled } from '../../shell/icons.js';
 import { T } from '../../text.js';
+import { boat } from './ships.js';
 import { SIZE, FLEET, shipCells, fleetCells, randomLayout } from './rules.js';
 
 const text = T.seaBattle;
@@ -11,7 +12,15 @@ function positionShip(el, { x, y, across }, length) {
   Object.assign(el.style, {
     left: percent(x), top: percent(y), width: percent(across ? length : 1), height: percent(across ? 1 : length),
   });
+  if (el.dataset.across !== String(across)) {
+    el.dataset.across = across;
+    el.replaceChildren(boat(length, across));
+  }
 }
+
+// The wooden frame, with its letters and numbers carved in.
+const framed = (grid, small = false) => h('div', { class: `sea-board${small ? ' small' : ''}` },
+  !small && [h('div', { class: 'ruler across', 'aria-hidden': 'true' }, [...'ABCDEFGH'].map((letter) => h('i', {}, letter))), h('div', { class: 'ruler down', 'aria-hidden': 'true' }, [...'12345678'].map((n) => h('i', {}, n)))], grid);
 
 const shipShape = (cells) => ({ x: cells[0] % SIZE, y: Math.floor(cells[0] / SIZE), across: cells.length < 2 || cells[1] === cells[0] + 1 });
 
@@ -46,11 +55,11 @@ function placement(area, onMove) {
   let layout = randomLayout(Math.random);
   let canAct = false;
   const ships = FLEET.map((length, i) => h('button', { class: 'ship', type: 'button', 'aria-label': text.ship(length), onclick: (e) => { if (e.detail === 0) turn(i); } }));
-  const grid = h('div', { class: 'sea mine placing' }, ships);
+  const grid = h('div', { class: 'sea mine placing' }, h('span', { class: 'peg-holes' }), ships);
   const hint = h('p', { class: 'hint', 'aria-live': 'polite' });
   const shuffle = h('button', { class: 'btn', type: 'button', onclick: () => { layout = randomLayout(Math.random); draw(); } }, labeled('shuffle', text.shuffle));
   const ready = h('button', { class: 'btn primary', type: 'button', onclick: () => onMove({ type: 'place', ships: layout }) }, labeled('check', text.ready));
-  area.append(hint, grid, h('div', { class: 'row' }, shuffle, ready));
+  area.append(hint, framed(grid), h('div', { class: 'row' }, shuffle, ready));
 
   const withShip = (i, ship) => layout.map((old, j) => (j === i ? ship : old));
   const draw = () => layout.forEach((ship, i) => positionShip(ships[i], ship, FLEET[i]));
@@ -142,16 +151,17 @@ function sea(className, onFire) {
 
   return {
     grid,
-    draw({ shots, sunk, ships: known }, { playable = false, last = null } = {}) {
+    draw({ shots, sunk, ships: known }, { playable = false, last = [], marked = [] } = {}) {
       open = playable;
       grid.classList.toggle('open', playable);
       const results = new Map(shots.map((s) => [s.cell, s.hit ? 'hit' : 'miss']));
       cells.forEach((el, cell) => {
         const state = results.get(cell) || 'open';
-        el.className = `square ${state}${cell === last ? ' last' : ''}`;
+        el.className = `square ${state}${last.includes(cell) ? ' last' : ''}${marked.includes(cell) ? ' marked' : ''}`;
+        el.style.setProperty('--nth', Math.max(0, last.indexOf(cell)));
         if (!onFire) return;
         el.disabled = !playable || state !== 'open';
-        el.setAttribute('aria-label', text.square(squareName(cell), text.states[state]));
+        el.setAttribute('aria-label', text.square(squareName(cell), text.states[marked.includes(cell) ? 'marked' : state]));
       });
       ships.replaceChildren(...(known || sunk).map((ship) => {
         const el = h('span', { class: `ship${sunk.some((s) => s[0] === ship[0]) ? ' sunk' : ''}` });
@@ -163,32 +173,60 @@ function sea(className, onFire) {
 }
 
 function shooting(area, onMove) {
-  const theirs = sea('theirs', (cell) => onMove({ type: 'shoot', cell }));
+  // In Salvo, taps mark squares and nothing happens until Fire.
+  let latest = null;
+  let marked = [];
+  const size = () => latest.view.size;
+  function mark(cell) {
+    if (marked.includes(cell)) marked = marked.filter((c) => c !== cell);
+    else marked = [...marked.slice(size() === 1 ? 1 : 0), cell].slice(0, size());
+    draw();
+  }
+  const fire = h('button', { class: 'btn primary fire', type: 'button', onclick: () => { if (marked.length === size()) onMove({ type: 'salvo', cells: marked }); } }, labeled('salvo', text.fire));
+  const theirs = sea('theirs', (cell) => (latest.view.mode === 'salvo' ? mark(cell) : onMove({ type: 'shoot', cell })));
   const mine = sea('mine small');
   const hint = h('p', { class: 'hint', 'aria-live': 'polite' });
   const afloat = h('div', { class: 'afloat' });
   area.append(
-    hint, theirs.grid,
+    h('div', { class: 'sea-say' }, hint, fire), framed(theirs.grid),
     h('div', { class: 'sea-lower' },
-      h('div', {}, h('p', { class: 'label' }, text.mine), mine.grid),
+      h('div', {}, h('p', { class: 'label' }, text.mine), framed(mine.grid, true)),
       h('div', {}, h('p', { class: 'label' }, text.left), afloat)),
   );
 
   function message(view) {
     const { last } = view;
-    if (!last) return view.turn === view.seat ? text.aim : '';
+    if (view.mode === 'salvo' && marked.length) return marked.length === size() ? text.aimed : text.mark(size() - marked.length);
+    if (view.phase === 'done' && (last?.sunk?.length ?? last?.sunk)) return last.seat === view.seat ? text.allSunk : text.allLost;
+    const isSalvo = view.mode === 'salvo';
+    if (!last) return view.turn !== view.seat ? '' : isSalvo ? text.mark(size()) : text.aim;
+    if (isSalvo) return last.seat === view.seat ? text.salvo(last.hits, last.sunk) : text.theirSalvo(last.hits, last.sunk) + (view.turn === view.seat ? ` ${text.mark(size())}` : '');
     if (last.seat === view.seat) return last.sunk ? text.sunk(last.sunk) : last.hit ? text.hit : text.miss;
     return last.sunk ? text.theySank(last.sunk) : last.hit ? text.theyHit : text.theyMissed;
   }
 
+  function draw() {
+    const { view, info } = latest;
+    const { last, seat } = view;
+    const cells = last ? last.cells || [last.cell] : [];
+    if (!info.canAct) marked = [];
+    theirs.draw(view.theirs, { playable: info.canAct, last: last?.seat === seat ? cells : [], marked });
+    mine.draw(view.mine, { last: last && last.seat !== seat ? cells : [] });
+    fire.hidden = view.mode !== 'salvo';
+    fire.disabled = !info.canAct || marked.length !== size();
+    afloat.replaceChildren(...view.theirs.afloat.map((n) => h('span', { class: 'mini', role: 'img', 'aria-label': text.ship(n) }, boat(n))), ...(view.theirs.afloat.length ? [] : [h('span', { class: 'label' }, text.noneLeft)]));
+    hint.textContent = message(view);
+  }
+
   return {
     kind: 'shoot',
-    update(view, info) {
-      const { last, seat } = view;
-      theirs.draw(view.theirs, { playable: info.canAct, last: last?.seat === seat ? last.cell : null });
-      mine.draw(view.mine, { last: last && last.seat !== seat ? last.cell : null });
-      afloat.replaceChildren(...view.theirs.afloat.map((n) => h('span', { class: 'mini', role: 'img', 'aria-label': text.ship(n) }, Array.from({ length: n }, () => h('i')))));
-      hint.textContent = message(view);
+    update(view, info) { latest = { view, info }; draw(); },
+    // Out of time: what's marked still goes, with the rest at random.
+    lateMove() {
+      if (latest?.view.mode !== 'salvo' || !latest.info.canAct) return null;
+      const tried = new Set([...latest.view.theirs.shots.map((s) => s.cell), ...marked]);
+      const free = Array.from({ length: SIZE * SIZE }, (_, cell) => cell).filter((cell) => !tried.has(cell)).sort(() => Math.random() - 0.5);
+      return { type: 'salvo', cells: [...marked, ...free].slice(0, size()) };
     },
   };
 }

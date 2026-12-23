@@ -285,23 +285,34 @@ test('whoever picks Tic-Tac-Toe picks its style, which also survives the throw f
   assert.deepEqual([plain.state.mode, plain.plan().options], [undefined, {}]);
   const odd = choosing();
   play(odd, { type: 'choose', gameId: 'tic-tac-toe', mode: 'nope' });
-  assert.equal(Match.start(odd.plan()).state.mode, 'vanishing');
+  assert.equal(Match.start(odd.plan()).state.mode, 'classic');
+  const surprise = choosing();
+  play(surprise, { type: 'choose' });
+  assert.ok(['classic', undefined].includes(Match.start(surprise.plan()).state.mode), 'a surprise is Classic');
 
   const others = GAMES.map((g) => g.id).filter((id) => id !== 'tic-tac-toe');
   const last = choosing({ history: others.map((gameId, i) => ({ gameId, winner: i % 2 ? 'host' : 'guest', chooser: 'host' })) });
-  play(last, { type: 'choose', gameId: 'tic-tac-toe', mode: 'classic' });
+  play(last, { type: 'choose', gameId: 'tic-tac-toe', mode: 'vanishing' });
   const toss = Match.fromSnapshot(parseSnapshot(JSON.parse(JSON.stringify(Match.start(last.plan()).toSnapshot()))));
   assert.equal(toss.kind, 'starter');
   play(toss, { type: 'throw', choice: 'rock' }, 'host');
   play(toss, { type: 'throw', choice: 'paper' }, 'guest');
   const final = Match.start(toss.plan());
-  assert.deepEqual([final.state.mode, final.starter], ['classic', 'guest']);
+  assert.deepEqual([final.state.mode, final.starter], ['vanishing', 'guest']);
 });
 
-test('a Playlist keeps one Tic-Tac-Toe style throughout, and when played again', () => {
-  const match = Match.create({ mode: 'online', format: 'playlist', playlist: ['pig', 'tic-tac-toe', 'pig'], options: { mode: 'classic' }, names: { host: 'A', guest: 'B' } });
-  match.log.outcome = () => ({ winner: 'host' });
-  const second = Match.start(match.plan());
-  assert.deepEqual([second.gameId, second.state.mode], ['tic-tac-toe', 'classic']);
-  assert.deepEqual(second.toSnapshot().options, { mode: 'classic' });
+test('a Playlist keeps a style for each game in it, also when played again', () => {
+  const modes = { 'tic-tac-toe': 'vanishing', darts: 'countdown' };
+  let match = Match.create({ mode: 'online', format: 'playlist', playlist: ['pig', 'tic-tac-toe', 'darts', 'sea-battle'], options: { modes }, names: { host: 'A', guest: 'B' } });
+  const seen = [];
+  for (let i = 0; i < 3; i++) {
+    match = Match.fromSnapshot(parseSnapshot(JSON.parse(JSON.stringify(match.toSnapshot()))));
+    match.log.outcome = () => ({ winner: i % 2 ? 'host' : 'guest' });
+    match = Match.start(match.plan());
+    if (match.kind === 'game') seen.push([match.gameId, match.state.mode]);
+  }
+  assert.deepEqual(seen.slice(0, 2), [['tic-tac-toe', 'vanishing'], ['darts', 'countdown']]);
+  assert.deepEqual(match.toSnapshot().options, { modes });
+  const odd = { ...match.toSnapshot(), options: { modes: { darts: 'nope', pig: 'classic', 'sea-battle': 'salvo' } } };
+  assert.deepEqual(parseSnapshot(JSON.parse(JSON.stringify(odd))).options, { modes: { 'sea-battle': 'salvo' } });
 });

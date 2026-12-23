@@ -1,7 +1,7 @@
 // Choosing the next game of a series. It runs like a small game of its own, so
 // the timer, reconnecting and the computer all work without extra code.
 
-import { GAMES } from '../../../games/index.js';
+import { GAMES, stylesOf, cleanStyle } from '../../../games/index.js';
 import { pickOne } from '../../rng.js';
 import { mount } from './view.js';
 
@@ -10,9 +10,9 @@ const isListed = (id) => GAMES.some((game) => game.id === id);
 
 const createState = ({ starter, options }) => ({ starter, available: options.available, picked: null, surprise: false });
 
-// Tic-Tac-Toe comes in two styles, and whoever picks it says which.
-const MODES = ['vanishing', 'classic'];
-const styleOf = ({ gameId, mode }) => (gameId === 'tic-tac-toe' && MODES.includes(mode) ? { mode } : {});
+// Some games come in two styles, and whoever picks one says which. A surprise
+// is always Classic.
+const styleOf = ({ gameId, mode }) => (mode && stylesOf(gameId) ? { mode: cleanStyle(gameId, mode) } : {});
 
 const activeSeats = (s) => (s.picked ? [] : [s.starter]);
 

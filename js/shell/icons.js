@@ -86,6 +86,8 @@ const SIGNS = {
   dark: `<path ${F} d="M20.500 14.500A9 9 0 0 1 9.500 3.500a9 9 0 1 0 11 11z"/>`,
   grid: '<path d="M9 3.500v17M15 3.500v17M3.500 9h17M3.500 15h17"/>',
   info: `<circle cx="12" cy="12" r="9.500"/><path d="M12 11v6"/><circle ${F} cx="12" cy="7.300" r="1.500"/>`,
+  salvo: `<circle ${F} cx="6.500" cy="7" r="3"/><circle ${F} cx="17.500" cy="7" r="3"/><circle ${F} cx="6.500" cy="17" r="3"/><circle ${F} cx="17.500" cy="17" r="3"/>`,
+  countdown: '<path d="M12 3v17M5 13l7 7 7-7"/>',
   code: '<path d="M8 6.500L2.500 12 8 17.500M16 6.500l5.500 5.500-5.500 5.500M13.500 4.500l-3 15"/>',
   smile: `<circle cx="12" cy="12" r="9.500"/><circle ${F} cx="8.700" cy="9.800" r="1.500"/><circle ${F} cx="15.300" cy="9.800" r="1.500"/><path d="M7.500 14q4.500 4.500 9 0"/>`,
   undo: '<path d="M4 9h10.500a5.500 5.500 0 0 1 0 11H8M8.500 4L3.500 9l5 5"/>',
@@ -98,7 +100,25 @@ const SIGNS = {
   clock: '<circle cx="12" cy="12.500" r="8.500"/><path d="M12 7.500v5l3.500 2"/>',
 };
 
+// How a game or match ended. Never a player's own X or O: a red X over good
+// news reads as a mistake. The ribbon has the color of whoever it's for.
+const ribbon = (x, seat) => `<path d="M${x - 15} 4h12l9 25h-12z" fill="var(--${seat}-dark)"/><path d="M${x + 15} 4h-12l-9 25h12z" fill="var(--${seat})"/>`;
+const medal = (x, seat, number, [light, main, dark]) => `${ribbon(x, seat)}<circle cx="${x}" cy="43" r="19" fill="${dark}"/><circle cx="${x}" cy="41" r="19" fill="${main}"/><circle cx="${x}" cy="41" r="14" fill="${light}"/><path d="${number === 1 ? `M${x - 4} 36.500l5-3.500v16` : `M${x - 5} 37q0-5 5-5t5 4.500q0 3-10 12h10.500`}" stroke="${dark}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+const GOLD = ['#ffe08a', '#f0b93a', '#a8741a'];
+const SILVER = ['#f1ece2', '#c9c2b6', '#857b6d'];
+const other = (seat) => (seat === 'host' ? 'guest' : 'host');
+const EMBLEMS = {
+  win: (seat) => `<svg viewBox="0 0 90 78" fill="none"><path d="M24 15H12q-1 22 18 24M66 15h12q1 22-18 24" stroke="#a8741a" stroke-width="7" stroke-linecap="round"/><path d="M24 13H12q-1 22 18 24M66 13h12q1 22-18 24" stroke="#f0b93a" stroke-width="5.500" stroke-linecap="round"/>
+    <path d="M40 44h10v14H40z" fill="#c98f24"/><rect x="24" y="60" width="42" height="15" rx="4" fill="#6b3c1c"/><rect x="24" y="57" width="42" height="14" rx="4" fill="#c98d52"/><path d="M30 57q15-8 30 0z" fill="#f0b93a"/>
+    <path d="M22 6h46q1 42-23 44Q21 48 22 6z" fill="#f0b93a"/><path d="M57 6h11q1 42-23 44 13-9 12-44z" fill="#d39a28"/><ellipse cx="45" cy="6.500" rx="23" ry="4" fill="#ffe08a"/><path d="M23.300 21h43.400q-.9 7-2.700 12H26q-1.900-5-2.700-12z" fill="var(--${seat})"/><path d="M29 11q0 5 .8 8M31 36q2 4 5 7" stroke="#fff6d8" stroke-width="3.500" stroke-linecap="round"/>
+    <path d="M45 19.500l2.300 4.800 5.200.7-3.800 3.600.9 5.200-4.600-2.500-4.600 2.500.9-5.200-3.800-3.600 5.200-.7z" fill="#fff6e4"/></svg>`,
+  lose: (seat) => `<svg viewBox="0 0 48 66" fill="none">${medal(24, seat, 2, SILVER)}</svg>`,
+  draw: (seat) => `<svg viewBox="0 0 92 66" fill="none">${medal(24, seat, 1, GOLD)}${medal(68, other(seat), 1, GOLD)}</svg>`,
+};
+export const emblem = (kind, seat = 'host') => drawing(EMBLEMS[kind](seat), `emblem ${kind}`);
+
 export const sign = (name) => drawing(`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.500" stroke-linecap="round" stroke-linejoin="round">${SIGNS[name]}</svg>`, 'sign');
 // What goes inside a button: a sign, then its words.
 export const labeled = (name, words) => [sign(name), h('span', {}, words)];
+export const styleSign = (mode) => ({ vanishing: 'wait', popout: 'bank', shuffle: 'shuffle', salvo: 'salvo', countdown: 'countdown' }[mode] || 'grid');
 export const isSign = (name) => Object.hasOwn(SIGNS, name);

@@ -16,11 +16,19 @@ Nothing to download and no account. It runs in the browser, and you can install 
 
 | Type | Games |
 |---|---|
-| **Quick classics** | Tic-Tac-Toe (classic, or with a twist: your oldest mark vanishes), Four in a Row, Dots and Boxes |
+| **Quick classics** | Tic-Tac-Toe, Four in a Row, Dots and Boxes |
 | **Strategy** | Nine Men's Morris, Reversi, Checkers |
 | **Luck and memory** | Pig, Memory Match |
 | **Hidden information** | Dominoes, Sea Battle |
 | **Touch skill** | Darts, Shooting Gallery |
+
+Five of them have a second style that changes one rule:
+
+- **Tic-Tac-Toe, Vanishing:** a fourth mark makes your oldest one disappear.
+- **Four in a Row, Pop Out:** pull your own disc out of the bottom row, and everything above slides down.
+- **Memory Match, Shuffle:** two cards that don't match swap places.
+- **Sea Battle, Salvo:** one shot for each ship you have left, all fired together.
+- **Darts, Countdown:** from 101 to exactly zero.
 
 Each one has a short animated guide, so you can start a game you've never played.
 

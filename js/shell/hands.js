@@ -3,7 +3,8 @@
 // fists face each other, shake three times, open together and show who won.
 
 import { h, drawing } from './dom.js';
-import { labeled } from './icons.js';
+import { labeled, styleSign } from './icons.js';
+import { stylesOf } from '../games/index.js';
 import { reducedMotion } from './canvas.js';
 import { PICKS, FACE_OFF_MS } from './throw.js';
 import { T } from '../text.js';
@@ -102,6 +103,6 @@ export function createThrowPanel({ onPick, playSound, onDone = () => {} }) {
   };
 }
 
-// Vanishing or Classic, asked of whoever picks Tic-Tac-Toe.
-export const styleButtons = (onPick) => h('div', { class: 'styles' }, Object.entries(T.setup.modes).map(([mode, name]) => h('button', { class: 'btn', type: 'button', onclick: () => onPick(mode) },
-  h('span', { class: 'style-name' }, labeled(mode === 'classic' ? 'grid' : 'wait', name)), h('small', {}, T.setup.modeHints[mode]))));
+// Asked of whoever picks a game with more than one style.
+export const styleButtons = (gameId, onPick) => h('div', { class: 'styles' }, stylesOf(gameId).map((mode) => h('button', { class: 'btn', type: 'button', onclick: () => onPick(mode) },
+  h('span', { class: 'style-name' }, labeled(styleSign(mode), T.styles[gameId][mode].name)), h('small', {}, T.styles[gameId][mode].hint))));

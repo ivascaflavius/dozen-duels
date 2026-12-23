@@ -5,7 +5,7 @@
 import { T } from './text.js';
 import { APP_VERSION } from './version.js';
 import { h, piece } from './shell/dom.js';
-import { gameIcon, labeled, sign } from './shell/icons.js';
+import { gameIcon, labeled, sign, emblem } from './shell/icons.js';
 import { allRecords, forgetRecords } from './shell/records.js';
 import { dayOf, dailyGames, dailyResult, dailyStats, readableDay } from './shell/daily.js';
 import { makeBackup, restoreBackup } from './shell/backup.js';
@@ -34,7 +34,7 @@ async function share(day, result, el) {
   }
 }
 
-export function createExtras({ button, go, render, openDialog, closeDialog, startDaily, savedDaily }) {
+export function createExtras({ button, closeButton, go, render, openDialog, closeDialog, startDaily, savedDaily }) {
   const shareButton = (day, result) => {
     const el = button('share', T.daily.share, () => share(day, result, el), 'primary');
     return el;
@@ -56,7 +56,7 @@ export function createExtras({ button, go, render, openDialog, closeDialog, star
       return h('div', { class: 'page' },
         h('h2', {}, T.daily.title), h('p', { class: 'note' }, readableDay(today)),
         result
-          ? [h('div', { class: 'daily-result' }, result.winner !== 'draw' && piece(result.winner), h('p', { class: 'big' }, result.winner === 'host' ? T.daily.won : T.daily.lost), h('p', { class: 'headline' }, `${result.points[0]} – ${result.points[1]}`)),
+          ? [h('div', { class: 'daily-result' }, emblem(result.winner === 'draw' ? 'draw' : result.winner === 'host' ? 'win' : 'lose'), h('p', { class: 'big' }, result.winner === 'host' ? T.daily.won : T.daily.lost), h('p', { class: 'headline' }, `${result.points[0]} – ${result.points[1]}`)),
             gameRows(result.games, (_, winner) => h('b', {}, winner === 'draw' ? T.series.drawn : winner === 'host' ? T.you : T.computer))]
           : [h('p', {}, T.daily.how), gameRows(dailyGames(today).map((gameId) => ({ gameId })), () => null)],
         streak > 0 && h('p', { class: 'streak' }, sign('bolt'), T.daily.streak(streak)),
@@ -80,20 +80,19 @@ export function createExtras({ button, go, render, openDialog, closeDialog, star
         (people.length > 0 || computer.length > 0) && h('p', { class: 'note' }, T.records.note),
         h('div', { class: 'stack end' }, button('save', T.records.backup, () => openDialog('backup')), button('back', T.back, () => go('menu'), 'quiet')));
     },
-
-    about() {
-      const link = (icon, words, href) => h('a', { class: 'btn', href, target: '_blank', rel: 'noopener' }, labeled(icon, words));
-      return h('div', { class: 'page about' },
-        h('header', { class: 'logo' }, h('div', { class: 'logo-pieces' }, piece('host'), piece('guest')), h('h2', {}, T.title), h('p', {}, T.about.version(APP_VERSION))),
-        h('p', { class: 'big' }, T.about.author), h('p', {}, T.about.games),
-        h('h3', {}, T.about.privacyTitle), h('p', {}, T.about.privacy),
-        h('h3', {}, T.about.creditsTitle), h('p', {}, T.about.credits), h('p', {}, T.about.license),
-        h('div', { class: 'stack' }, link('code', T.about.source, REPOSITORY), link('list', T.about.readLicense, `${REPOSITORY}/blob/main/LICENSE`)),
-        h('div', { class: 'stack end' }, button('back', T.back, () => go('menu'), 'quiet')));
-    },
   };
 
   const dialogs = {
+    about() {
+      const link = (icon, words, href) => h('a', { class: 'btn', href, target: '_blank', rel: 'noopener' }, labeled(icon, words));
+      return [h('h2', {}, T.about.title), h('div', { class: 'logo-pieces' }, piece('host'), piece('guest')),
+        h('p', { class: 'big' }, T.about.author), h('p', {}, T.about.games),
+        h('h3', {}, T.about.privacyTitle), h('p', {}, T.about.privacy),
+        h('h3', {}, T.about.creditsTitle), h('p', {}, T.about.credits), h('p', {}, T.about.license),
+        link('code', T.about.source, REPOSITORY), link('list', T.about.readLicense, `${REPOSITORY}/blob/main/LICENSE`),
+        h('p', { class: 'note' }, T.about.version(APP_VERSION)), closeButton()];
+    },
+
     backup() {
       const copy = button('copy', T.backup.copy, async () => {
         try { await navigator.clipboard.writeText(makeBackup()); copy.replaceChildren(...labeled('check', T.backup.copied)); } catch (err) { copy.replaceChildren(...labeled('close', T.backup.copyFailed)); }
@@ -104,7 +103,7 @@ export function createExtras({ button, go, render, openDialog, closeDialog, star
         setTimeout(() => URL.revokeObjectURL(address), 10000);
       };
       return [h('h2', {}, T.backup.title), h('p', {}, T.backup.why), h('p', { class: 'note' }, T.backup.private),
-        copy, button('save', T.backup.save, save), button('restore', T.backup.restore, () => openDialog('restore')), button('close', T.close, closeDialog, 'quiet')];
+        copy, button('save', T.backup.save, save), button('restore', T.backup.restore, () => openDialog('restore')), closeButton()];
     },
 
     restore() {
@@ -117,7 +116,7 @@ export function createExtras({ button, go, render, openDialog, closeDialog, star
       };
       const file = h('input', { type: 'file', accept: '.json,application/json,text/plain', class: 'hidden', onchange: async () => { if (file.files[0]) restore(await file.files[0].text()); file.value = ''; } });
       return [h('h2', {}, T.backup.restore), h('p', { class: 'note' }, T.backup.adds), box, said,
-        button('check', T.backup.go, () => restore(box.value.trim()), 'primary'), button('list', T.backup.file, () => file.click()), file, button('close', T.close, closeDialog, 'quiet')];
+        button('check', T.backup.go, () => restore(box.value.trim()), 'primary'), button('list', T.backup.file, () => file.click()), file, closeButton()];
     },
 
     install() {
@@ -129,7 +128,7 @@ export function createExtras({ button, go, render, openDialog, closeDialog, star
       return [h('h2', {}, T.install.title), h('p', {}, T.install.why), button('install', T.install.yes, async () => { closeDialog(); await Updates.install(); render(); }, 'primary'), later];
     },
 
-    tabs: () => [h('h2', {}, T.update.title), h('p', {}, T.update.tabs), button('close', T.close, closeDialog, 'primary')],
+    tabs: () => [h('h2', {}, T.update.title), h('p', {}, T.update.tabs), closeButton()],
   };
 
   return { screens, dialogs, shareButton };

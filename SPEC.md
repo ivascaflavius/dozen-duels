@@ -121,17 +121,32 @@ Lengths are estimates. "Starter" means the player going first under 3.3.
 
 Computer levels follow one pattern: **Easy** makes obvious mistakes, **Normal** is a fair opponent for a casual player, and **Hard** plays well but never uses information a human wouldn't have.
 
+### Styles
+Five games come in two styles. Each second style changes one rule and keeps the same board:
+
+| Game | Classic | Second style |
+|---|---|---|
+| Tic-Tac-Toe | Marks stay | **Vanishing:** three marks each |
+| Four in a Row | Drop only | **Pop Out:** drop, or pull your own disc out of the bottom row |
+| Memory Match | Cards stay put | **Shuffle:** a wrong pair swaps places |
+| Sea Battle | One shot at a time | **Salvo:** one shot for each ship left, fired together |
+| Darts | Highest total | **Countdown:** from 101 to exactly zero |
+
+- **Classic is always the default.** Surprise me, the computer, a choice that runs out of time and the daily challenge all use it.
+- Whoever picks the game picks the style: on the setup screen for a single game, for each such game in a Playlist, otherwise when choosing the next game. Setup remembers the last style used for each game.
+- Each style has its own quick help, shown the first time it's played. Both styles share one record.
+
 ### 4.1 Tic-Tac-Toe
 - 3×3 grid. Three in a row wins a round. Best of three rounds: one player starts the first and the other starts the second. If a third is needed, **Rock Paper Scissors** decides who starts it (see 3.6).
 - **Vanishing mode:** each player has at most three marks. Placing a fourth removes your oldest first, then the line is checked. You can't place into the square being vacated. The mark about to vanish is shown faded.
 - **Classic mode:** normal rules. If rounds won are equal after three, the game is a draw.
-- Whoever picks the game picks the mode: on the setup screen for a single game or a Playlist, otherwise when choosing the next game. **Surprise me,** the computer and the daily challenge use Vanishing, because Classic is usually a draw between experienced players.
 - A Vanishing round with no winner after 40 marks is a drawn round.
 - **Computer:** Easy often plays at random, Normal looks two moves ahead, Hard searches deeper.
 
 ### 4.2 Four in a Row
 - 7 columns by 6 rows. Discs fall to the lowest free space. Four in a line in any direction wins. A full board is a draw.
 - **Touch:** tap or drag over a column to preview, release to drop.
+- **Pop Out:** instead of dropping, you may pull a disc of your own out of the bottom row, using the arrow under it. Everything above slides down. A pop can make four for either player, or both, in which case whoever popped wins. A full board isn't the end while discs can be popped. After 80 moves it's a draw, with a countdown over the last ten.
 - **Computer:** look-ahead search, deeper at higher levels.
 
 ### 4.3 Dots and Boxes
@@ -175,6 +190,7 @@ Computer levels follow one pattern: **Easy** makes obvious mistakes, **Normal** 
 - Flip two. A match keeps the pair and gives you another go. Otherwise both flip back after about a second and the turn passes.
 - Most pairs wins. 6 each is a draw.
 - Pictures differ in shape as well as color.
+- **Shuffle:** two cards that don't match flip back and then visibly swap places. Pairs stay where they are. The computer forgets a little more than in Classic.
 - **Computer:** remembers cards it has seen, with a chance of forgetting. It never looks at a card that hasn't been flipped.
 
 ### 4.9 Dominoes
@@ -189,7 +205,8 @@ Computer levels follow one pattern: **Easy** makes obvious mistakes, **Normal** 
 - Each player has an **8×8 sea** and four ships of length **4, 3, 3 and 2**. Smaller than the traditional board, so it stays short and squares are big enough to tap.
 - Ships lie across or down, and may touch. Placement has a 60-second limit online and a Shuffle button. Unplaced ships are placed at random.
 - One shot per turn, and **a hit gives you another shot**. Sinking a ship is announced. Sink all four to win. There are no draws.
-- **Same phone:** the screen is covered before each player's placement and at each change of turn.
+- **Salvo:** you mark one square for each ship you have left, change your mind as often as you like, then fire them all together. Hits don't earn extra shots, and losing a ship costs you one. The very first salvo is only two shots: with four, whoever starts won 64% of simulated games, and with two it's 52%. A turn has 45 seconds; out of time, what's marked is fired and the rest go at random.
+- **Same phone:** the screen is covered before each player's placement and at each change of turn. After a salvo there are three seconds to see the result first.
 - **Computer:** Easy shoots mostly at random, Normal follows up hits, Hard also targets where the remaining ships could fit.
 
 ### 4.11 Darts
@@ -197,12 +214,13 @@ Computer levels follow one pattern: **Easy** makes obvious mistakes, **Normal** 
 - Singles score 1 to 20, with double and triple rings, 25 for the outer bull and 50 for the bull.
 - **Touch:** hold and drag to aim. The sight drifts, and drifts more the longer you hold. Each hold drifts differently, so it can't be learned by heart. An arrow shows the angle and a gauge the power, and both stay up after the throw to learn from. Flick up to throw. A flick that's too soft lands low, too hard lands high. Lifting without a flick doesn't throw.
 - If level, one extra dart each, up to three times, then it's a draw.
+- **Countdown:** both start at 101 and must land on exactly zero, with any dart. Going below zero ends the turn and undoes all of it. If the starter finishes first, the other player has one last turn; if both finish in the same round, fewer darts wins, and equal is a draw. After eight rounds each, the lowest score wins.
 - **Timeout:** throws at the current aim, or loosely toward the middle if nothing is being aimed.
 - **Keyboard:** arrow keys aim, Space throws.
 - **Computer:** picks a target and misses by a random amount that shrinks with difficulty.
 
 ### 4.12 Shooting Gallery
-- Players take turns at the same stall, four rounds each. A round is six shots in eight seconds, after a short "Ready?". Tap moving targets to hit them. Highest score wins; equal is a draw.
+- Players take turns at the same stall, four rounds each. A round is six shots in eight seconds, after a short call that names whose turn it is, then "Go!" for the shooter. Tap moving targets to hit them. Highest score wins; equal is a draw.
 - Targets:
 
 | Target | Points | Behavior |
@@ -212,8 +230,8 @@ Computer levels follow one pattern: **Easy** makes obvious mistakes, **Normal** 
 | Gold star | 50 | Rare, very quick |
 | Decoy (duckling) | −20 | Looks friendly; leave it alone |
 
-- A round ends with the sixth shot or when time is up. Then you watch the other player's round while your own shots are loaded again. A score can't go below zero.
-- **Watching:** the same in every mode. You see the other player's targets, every hit and every miss as they happen.
+- A round ends with the sixth shot or when time is up. Then you watch the other player's round while your cylinder is loaded again, one shell at a time over their eight seconds. If they finish early, the rest go in quickly, so nobody waits for it. A score can't go below zero.
+- **Watching:** the same in every mode. You see the other player's targets, every hit and every miss as they happen. The stall is framed in the shooter's color throughout.
 - **Fair rounds:** in each round, whoever shoots second gets targets with the same values, speeds and timing on different paths, so it's fair but not a preview.
 - Each round starts when its player taps Start, which leaves time to hand over a shared phone. Out of time, it starts by itself.
 - **Online:** both phones work out the targets from the same seed. The shooter's phone judges the aim and sends each shot.
@@ -241,7 +259,7 @@ sw.js                offline copy of every file
 art/                 the cover and the README's screenshots
 js/
   main.js            startup, menus, dialogs
-  extras.js          daily challenge, records, backup, install and About screens
+  extras.js          daily challenge and records screens, backup, install and About dialogs
   text.js            all wording
   version.js         bump when messages, events or states change shape
   shell/
@@ -396,6 +414,8 @@ Two lessons came from that game:
 
 All 12 games feel like pieces from the same box: warm wood boards, chunky painted pieces, rounded corners, soft shadows and a felt or tabletop background.
 
+- **Menus:** buttons, game tiles and tabs are planks with grain, and green ones are painted wood. Text fields, sliders and plain buttons stay plain, so they're easy to read. The background is a tabletop of wide, pale planks on the menus only; in a game it's plain, so the board stands out.
+- **The logo:** the X and O drop in when the game opens, then do something small every six to ten seconds: hop, spin, roll, bump or change places. Tapping one makes it jump. It rests behind dialogs, in the background and with reduced motion.
 - **Shared parts:** one set of colors, wood textures, piece styles, buttons and type used by every game. A game doesn't invent its own.
 - **Player colors:** the same two everywhere, always paired with a different shape or pattern.
 - **Accent color** for each game type, used on tiles, headers and highlights.
@@ -403,7 +423,9 @@ All 12 games feel like pieces from the same box: warm wood boards, chunky painte
 - **Drawing:** SVG and CSS for board games, canvas for Darts and Shooting Gallery. Wood grain is drawn in code or as small repeating images, not large photos.
 - **Motion:** pieces slide, drop and flip with a little weight. Most animations last under 400 ms and never hold up the next move. With reduced motion on, they become simple fades.
 - Every button and choice has a small icon beside its words, never instead of them. They're drawn in `icons.js` in the color of the text.
-- Darts looks like a painted board, and Shooting Gallery like a wooden fairground stall.
+- **Results:** a gold trophy with confetti for a win, a silver medal for a loss, two gold medals for a draw. A player's X or O never stands for a result, because a red X over good news reads as a mistake. On a shared phone somebody always wins, so it's always the trophy.
+- **Frames:** every board has the same beveled, grained wooden frame, with its surface set a little deeper. A new game should reuse it.
+- Darts looks like a painted board, and Shooting Gallery like a wooden fairground stall. Sea Battle is a pegboard with carved boats, drawn in its `ships.js`: a small white peg is a miss, a big red one a hit.
 
 ### 5.10 Sound and music
 
@@ -502,6 +524,8 @@ Anyone should be able to start a game they've never played after a few seconds o
 10. **Daily challenge** and **Records**
 11. **Quick help:** before a game, from the menu and from the pause menu (see 5.15)
 12. **About:** the author, privacy, credits, license, version and a link to the code
+
+**Pages and dialogs:** setup, Join, Daily and Records are pages with a Back button. Settings, How to play, About and other quick visits are dialogs over the menu. Every dialog that's only for looking ends with the same plain Close button at the bottom, and a tap outside or Escape also closes it. A paused game, a result and a question can only be answered. Green always means going ahead with something, never closing.
 
 On menus that can be longer than the phone, the title and the main buttons stay in place and only the middle scrolls.
 
