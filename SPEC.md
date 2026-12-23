@@ -30,7 +30,7 @@ The individual games are familiar and free elsewhere. What makes this worth play
 | Mode | How it works |
 |---|---|
 | **Online** | One player hosts and reads out a five-character room code. The other types it in or scans a QR code. Friends who have played before can reconnect without a code (see 5.4). |
-| **Same phone** | Players take turns on one screen. Games with secrets show a "pass the phone" cover between turns. |
+| **Same screen** | Players take turns on one screen. Games with secrets show a "pass it on" cover between turns. |
 | **Computer** | Easy, Normal or Hard. Works offline. |
 
 ### Formats
@@ -75,12 +75,12 @@ The computer bans and chooses at random from what's allowed. It never skips its 
   - every Four in a Row, where starting is a real advantage: a perfect starter always wins
 - The winner of a throw starts, **except in Pig, where they go second.** There the second player knows the score to beat. In 3,000 simulated games they won 62% between Normal computers and 54% between Hard ones.
 - A rematch swaps who started the first game, with no throw for it. Choosing another game after a single one is a new match, with a new throw.
-- On one phone, and in the daily challenge, a coin toss replaces every one of these throws. In the daily challenge it falls the same way for everyone.
+- On one screen, and in the daily challenge, a coin toss replaces every one of these throws. In the daily challenge it falls the same way for everyone.
 
 ### 3.4 Time limits
 
 - **Online:** 30 seconds per decision. Each phone runs only its own player's clock.
-- **Same phone and computer:** off by default, available in Settings.
+- **Same screen and computer:** off by default, available in Settings.
 - When time runs out, the game plays a random legal move for you. Exceptions are listed under each game.
 - Three timeouts in a row forfeits that game.
 
@@ -97,7 +97,7 @@ Both players choose secretly and the choices are revealed together. Matching cho
 
 It plays as a face-off: both fists shake three times, open together, and the winner's hand grows while the other fades. A draw says so before both pick again. Nothing else on screen gives the result away before the hands do.
 
-| Used for | Format | On the same phone |
+| Used for | Format | On the same screen |
 |---|---|---|
 | Who starts the third round of Tic-Tac-Toe | One throw | Coin toss instead |
 | Who starts the first game, the final, and any Four in a Row | One throw | Coin toss instead |
@@ -210,7 +210,7 @@ Eight games come in two styles. Each second style changes one thing about the ga
 - The starter plays any tile, then players match either end of the line.
 - If you can't play, draw until you can. If the stock is empty, you pass. If you can play, you must.
 - First to empty their hand wins. If both are blocked, the lowest pip total wins; equal is a draw. One hand per game.
-- **Same phone:** the screen is covered between turns.
+- **Same screen:** the screen is covered between turns.
 - **Computer:** Easy plays at random, Normal sheds heavy tiles, Hard also tracks which numbers you couldn't match.
 
 ### 4.10 Sea Battle
@@ -219,7 +219,7 @@ Eight games come in two styles. Each second style changes one thing about the ga
 - One shot per turn, and **a hit gives you another shot**. Sinking a ship is announced. Sink all four to win. There are no draws.
 - **Salvo:** you mark one square for each ship you have left, and about a second after the last mark they're all fired together. Tapping a marked square before then takes it back, and pausing holds fire. Hits don't earn extra shots, and losing a ship costs you one. The very first salvo is only two shots: with four, whoever starts won 64% of simulated games, and with two it's 52%. A turn has 45 seconds; out of time, what's marked is fired and the rest go at random.
 - **Salvo's shots** are shown as a row of pegs above the board: empty, marked, then red for a hit or white for a miss. A large count follows ("3 hits!", "Ship sunk!"). The row stays until the player marks again, and the other player's last salvo is shown the same way by "Your sea".
-- **Same phone:** the screen is covered before each player's placement and at each change of turn. After a salvo there are three seconds to see the result first.
+- **Same screen:** the screen is covered before each player's placement and at each change of turn. After a salvo there are three seconds to see the result first.
 - **Computer:** Easy shoots mostly at random, Normal follows up hits, Hard also targets where the remaining ships could fit.
 
 ### 4.11 Darts
@@ -312,7 +312,7 @@ The shell never contains rules for a particular game, and a game never touches t
 ```js
 export default {
   id: 'sea-battle',
-  hasSecrets: true,          // use the "pass the phone" cover
+  hasSecrets: true,          // use the "pass it on" cover
 
   // Rules: pure, with no DOM, clock, network or unseeded randomness
   createState({ starter, options, random }),
@@ -441,8 +441,9 @@ All 12 games feel like pieces from the same box: warm wood boards, chunky painte
 - **Shared parts:** one set of colors, wood textures, piece styles, buttons and type used by every game. A game doesn't invent its own.
 - **Player colors:** the same two everywhere, always paired with a different shape or pattern.
 - **Accent color** for each game type, used on tiles, headers and highlights.
-- **Light and dark themes:** a daylight table and an evening one. The default follows the phone's setting.
+- **Light and dark themes:** a daylight table and an evening one. The default follows the phone's setting. Browsers that darken light pages by themselves, such as Safari 27.3 and Chrome on Android, are asked not to.
 - **Drawing:** SVG and CSS for board games, canvas for Darts and Shooting Gallery. Wood grain is drawn in code or as small repeating images, not large photos.
+- **Pressing and pointing:** wooden buttons go down when pressed. Buttons without wood, such as Back, get a soft patch of colour instead. With a mouse, buttons brighten under it and the boards show what can be played: a disc over the column, the line about to be drawn, a piece that can move. A touch screen gets none of the mouse highlights, as they'd stay behind after a tap.
 - **Motion:** pieces slide, drop and flip with a little weight. Most animations last under 400 ms and never hold up the next move. With reduced motion on, they become simple fades.
 - Every button and choice has a small icon beside its words, never instead of them. They're drawn in `icons.js` in the color of the text.
 - **Results:** a gold trophy with confetti for a win, a silver medal for a loss, two gold medals for a draw. A player's X or O never stands for a result, because a red X over good news reads as a mistake. On a shared phone somebody always wins, so it's always the trophy.
@@ -459,7 +460,7 @@ All 12 games feel like pieces from the same box: warm wood boards, chunky painte
 - **Signature effects,** a few per game where they help: a dart's thud, a splash and a hit in Sea Battle, dice, a can being knocked over.
 - **Music:** one calm track for the menu and one per game type. It gets slightly livelier in a double-points final game. Each is a loop of chords on a marimba, with a few written phrases to choose from, so it never repeats exactly. Where the browser allows it, it plays alongside the player's own music.
 - **Controls:** separate volume for effects and music, plus one mute button that's always reachable from the pause menu. Defaults: effects 80%, music 40%.
-- Audio starts after the first tap, because browsers require it, and stops whenever the app is hidden.
+- Audio starts after the first tap, because browsers require it, and stops whenever the app is hidden or muted. The browser's sound system is put to sleep then too, to save the battery.
 - Nothing is communicated by sound alone.
 
 ### 5.11 Performance
@@ -495,7 +496,7 @@ A web page can't block Back completely, and Chrome can ignore history entries ad
 **Other protections**
 - Turn off pull-to-refresh, double-tap zoom, text selection and the long-press menu during games.
 - Keep important swipes away from the screen edges, where phones use them to go back. This matters most for Darts.
-- Keep the screen awake during a match where the browser supports it, and ask again when the player returns. Release it on menus.
+- Keep the screen awake during a match where the browser supports it, and ask again when the player returns. Let it dim as usual on menus, when paused, on a result, and after 5 minutes without a touch. Online it stays awake for 15 minutes without a touch, even when paused or on a result, because a phone that goes to sleep drops out of the match.
 - Respect notches and rounded corners.
 - Shooting Gallery is the exception to pausing: a round's eight seconds keep running if a player leaves or presses Back. The match then pauses once the round is over, if they asked for that.
 
@@ -507,7 +508,7 @@ A web page can't block Back completely, and Chrome can ignore history entries ad
 
 - Installable, with its own icon, name, splash color, and no browser bars, locked to portrait where supported.
 - On Android, offer an Install button when the browser allows it. On iPhone, show short "Add to Home Screen" steps instead. Offer it on the menu after a finished match, not on the first visit. "Not now" hides it there, and Settings keeps it.
-- The service worker stores every game, so all of them work offline against the computer or on the same phone. Online options show a clear message when there's no connection.
+- The service worker stores every game, so all of them work offline against the computer or on the same screen. Online options show a clear message when there's no connection.
 - **An update never interrupts a match.** It downloads in the background as a whole new copy, and an Update button on the main menu switches to it. Files of two versions never mix.
 - Look for an update before hosting or joining, since both players need the same version. If there is one, the page reloads into it and carries on by itself. After four seconds without an answer it goes ahead anyway.
 - Publishing stamps every build, so there's nothing to remember. Local copies skip the offline copy, unless `?sw` is added to the address.
@@ -529,7 +530,7 @@ Anyone should be able to start a game they've never played after a few seconds o
 - **The animation** lasts 5 to 8 seconds and shows a finger making real moves on a small copy of the game's own board. It plays a scripted list of moves through the game's normal rules and view, so there are no videos to download and it can't drift out of date. With reduced motion on, it becomes two or three still pictures.
 - **Before a game:** the card appears the first time you play that game on this phone. A setting changes this to Always or Never.
 - **Online:** each player sees the card only if their own setting calls for it. The game and its timer start when both have tapped Ready, or after 20 seconds. The other player sees "Reading the rules…".
-- **Same phone:** one card for both players. **Computer:** it waits until you're ready.
+- **Same screen:** one card for both players. **Computer:** it waits until you're ready.
 - **From the main menu:** "How to play" lists all 12 games, and tapping one opens its card with a button to try it against the computer.
 - **From the pause menu:** the card for the current game.
 - Touch games also show the gesture itself: how to hold, aim and flick in Darts, and how to tap in Shooting Gallery.
@@ -537,7 +538,7 @@ Anyone should be able to start a game they've never played after a few seconds o
 
 ## 6. Screens
 
-1. **Menu:** Host, Join, Same phone, Computer, Continue match, recent friends, Daily, Records, How to play, Settings, About
+1. **Menu:** Host, Join, Same screen, Computer, Continue match, recent friends, Daily, Records, How to play, Settings, About
 2. **Set up:** format, difficulty or names, game options
 3. **Connect:** show the room code and QR code, enter a code, or wait for a recent friend
 4. **Ban:** all 12 games as tiles, with Confirm and Skip

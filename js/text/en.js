@@ -18,7 +18,7 @@ export const en = {
     playWith: (name) => `Play with ${name}`,
     host: 'Host online',
     join: 'Join online',
-    local: 'Same phone',
+    local: 'Same screen',
     computer: 'Play the computer',
     help: 'How to play',
     settings: 'Settings',
@@ -60,7 +60,7 @@ export const en = {
     game: (name, won, lost) => `${name} (${won}–${lost})`,
     daily: 'Daily challenge',
     dailyLine: ({ played, won }) => `Played ${played}, won ${won}`,
-    note: 'Same-phone matches aren’t recorded.',
+    note: 'Matches on the same screen aren’t recorded.',
     forget: (name) => `Delete the record with ${name}`,
     forgetAsk: (name) => `Delete your record against ${name}? This can’t be undone.`,
     forgetYes: 'Delete',
@@ -70,7 +70,7 @@ export const en = {
 
   backup: {
     title: 'Backup',
-    why: 'Browsers sometimes clear what a website has saved. A backup lets you bring your records and friends back, or take them to another phone.',
+    why: 'Browsers sometimes clear what a website has saved. A backup lets you bring your records and friends back, or take them to another device.',
     private: 'Keep it private. It holds the keys that let you and your friends meet without a code.',
     copy: 'Copy backup',
     copied: 'Copied',
@@ -99,7 +99,7 @@ export const en = {
     author: 'An idea by Flavius Ivașca, expanded and built using AI.',
     games: 'Twelve quick games for two, made to feel like one wooden toy box.',
     privacyTitle: 'Privacy',
-    privacy: 'Names, settings, records and matches stay on your phone. Playing online connects the two phones directly, so the other player, and the services that help you find each other, can see your internet address.',
+    privacy: 'Names, settings, records and matches stay on your device. Playing online connects the two devices directly, so the other player, and the services that help you find each other, can see your internet address.',
     creditsTitle: 'Credits and license',
     credits: 'Online play uses Trystero by Dan Motzenbecker, under the MIT license.',
     license: 'Dozen Duels is free to use, copy and change, also under the MIT license.',
@@ -204,7 +204,7 @@ export const en = {
 
   setup: {
     computer: 'Play the computer',
-    local: 'Same phone',
+    local: 'Same screen',
     host: 'Host a game',
     format: 'Match',
     formats: { single: 'Single', quick5: 'Quick 5', ten: 'Ten', dozen: 'Full Dozen', playlist: 'Playlist' },
@@ -235,23 +235,23 @@ export const en = {
     readOut: 'Read this out, or let them scan the picture. Keep this screen open.',
     waiting: 'Waiting for the other player…',
     qr: 'QR code for joining this room',
-    enterCode: 'Type the code from the other phone',
+    enterCode: 'Type the code from the other player',
     join: 'Join',
-    connecting: 'Finding the other phone…',
-    connectingHint: 'This can take up to 30 seconds. Keep both phones on this game.',
+    connecting: 'Finding the other player…',
+    connectingHint: 'This can take up to 30 seconds. Keep the game open on both sides.',
     details: 'Connection details',
     failedTitle: 'Couldn’t connect',
     failures: {
       offline: 'The online part couldn’t load. Check your internet connection.',
       'no-servers': 'Couldn’t reach the matchmaking servers. This network may block them. Try another one.',
-      blocked: 'Found the other phone, but the direct link between you was blocked. Try with one phone on mobile data, or turn off any VPN. On a Mac, check that your browser is allowed under Privacy & Security, Local Network.',
-      'no-peer': 'Couldn’t find the other phone. Check the code, and that they still have the room open. If both are right, one of the networks may block direct connections. Try Wi-Fi.',
+      blocked: 'Found the other player, but the direct link between you was blocked. Try with one phone on mobile data, or turn off any VPN. On a Mac, check that your browser is allowed under Privacy & Security, Local Network.',
+      'no-peer': 'Couldn’t find the other player. Check the code, and that they still have the room open. If both are right, one of the networks may block direct connections. Try Wi-Fi.',
     },
     meeting: (name) => `Waiting for ${name}…`,
     meetingHint: (name) => `They need to open Dozen Duels and tap “Play with” your name. You’ll start a Quick 5 as soon as ${name} arrives.`,
     useCode: 'Use a room code instead',
     full: 'That room already has two players.',
-    version: 'The two phones have different versions of the game. Close and reopen it on both, then try again.',
+    version: 'You have different versions of the game. Close and reopen it on both, then try again.',
     tryAgain: 'Try again',
   },
 
@@ -364,7 +364,7 @@ export const en = {
   },
 
   cover: {
-    title: (name) => `Pass the phone to ${name}`,
+    title: (name) => `Pass it to ${name}`,
     hint: 'No peeking.',
     ready: (name) => `I’m ${name}`,
   },
@@ -421,7 +421,7 @@ export const en = {
   settings: {
     title: 'Settings',
     language: 'Language',
-    offer: 'Play in English?', // when the phone is set to this language
+    offer: 'Play in English?', // when the device is set to this language
     offerYes: 'Yes, in English',
     offerNo: 'No',
     volume: 'Sounds',
@@ -432,10 +432,10 @@ export const en = {
     remove: 'Remove',
     removeLabel: (name) => `Remove ${name}`,
     theme: 'Theme',
-    themes: { auto: 'Match phone', light: 'Light', dark: 'Dark' },
+    themes: { auto: 'Automatic', light: 'Light', dark: 'Dark' },
     reactions: 'Reactions in online games',
     reactionsHint: 'Faces you can send each other while playing.',
-    timer: 'Turn timer when playing on this phone',
+    timer: 'Turn timer when sharing a screen or playing the computer',
     timerHint: 'Always on for online games.',
   },
 

@@ -35,7 +35,7 @@
   --glow: 0 0 0 0 rgb(255 176 46 / 0), 0 0 0 0 rgb(255 176 46 / 0);
   --lift: 0 8px 0 var(--wood-dark), 0 16px 24px rgb(0 0 0 / .25), inset 0 2px 0 rgb(255 240 210 / .38), inset 0 -2px 0 rgb(60 25 0 / .2), var(--glow);
   --carved: #4a240b;
-  color-scheme: light;
+  color-scheme: only light; /* 'only' keeps browsers from darkening it themselves; there's a dark theme for that */
 }
 :root[data-theme='dark'] {
   --table: #2b1e17; --table-dark: #211610; --ink: #fbe9cd; --ink-soft: #d3b691; --wood: #8a5930; --wood-dark: #51311a; --wood-light: #a8713f; --seam: rgb(255 240 210 / .05); --plank: #714627; --plank-dark: #3c2412;
@@ -138,9 +138,14 @@ a.btn { color: inherit; text-decoration: none; }
   background: var(--bevel), var(--grain-across), var(--plank); box-shadow: 0 4px 0 var(--plank-dark), 0 6px 7px rgb(60 25 0 / .2); font-weight: 800; font-size: 1.05rem;
 }
 .btn:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 var(--plank-dark); }
+.btn, .tile, .hand, .pause, .choice, .face, .react, .undo { transition: background-color .12s, filter .12s, transform .08s, box-shadow .08s; }
+:is(.tile, .hand, .pause):active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--plank-dark); }
 .btn.primary { background: var(--bevel), var(--grain-across), var(--go); color: #fff; box-shadow: 0 4px 0 var(--go-dark), 0 6px 7px rgb(20 40 10 / .22); }
 .btn.primary:active:not(:disabled) { box-shadow: 0 1px 0 var(--go-dark); }
 .btn.quiet { background: none; box-shadow: none; }
+/* Nothing to push down here: a soft patch of colour instead. */
+.btn.quiet:active:not(:disabled), :is(.face, .react, .undo, .choice:not(.on)):active:not(:disabled) { background-color: color-mix(in srgb, var(--ink) 14%, transparent); }
+.btn.quiet:active:not(:disabled) { transform: scale(.97); box-shadow: none; }
 .btn:disabled { opacity: .5; cursor: default; }
 
 .field { display: flex; flex-direction: column; gap: 6px; text-align: left; }
@@ -197,10 +202,10 @@ input[type='text'] {
 .timer.low i { background: var(--host); }
 .status-row { position: relative; }
 .status { margin: 6px 0; text-align: center; font-size: 1.2rem; font-weight: 800; }
-.undo { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 5px; min-height: 44px; padding: 4px 6px; border: 0; background: none; font-size: .9rem; font-weight: 800; }
+.undo { border-radius: 12px; position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 5px; min-height: 44px; padding: 4px 6px; border: 0; background: none; font-size: .9rem; font-weight: 800; }
 .undo:disabled { opacity: .35; cursor: default; }
 .status.narrow { padding: 0 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.react { position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; }
+.react { border-radius: 12px; position: absolute; right: 0; top: 50%; transform: translateY(-50%); display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; }
 .faces { display: flex; justify-content: center; gap: 2px; }
 .face { flex: 1; max-width: 52px; height: 46px; padding: 0; border: 0; border-radius: 12px; background: none; font-size: 1.65rem; line-height: 1; transition: opacity .2s; }
 .reacted .face { opacity: .35; }
@@ -745,6 +750,30 @@ dt { color: var(--ink-soft); }
 dd { margin: 0; text-align: right; font-weight: 800; }
 pre { margin: 0; padding: 10px; max-height: 24dvh; overflow: auto; text-align: left; font-size: .75rem; line-height: 1.5; border-radius: 10px; background: rgb(0 0 0 / .1); white-space: pre-wrap; }
 @media (min-width: 620px) { .backdrop { align-items: center; } .sheet { border-radius: 24px; } }
+
+/* ---------- a mouse ---------- */
+/* Only where there is one: on a touch screen a highlight would stay behind
+   after a tap. */
+.felt .grid-cell:disabled, .theirs .square:disabled, .four-top:disabled { pointer-events: none; } /* so the board still hears the mouse */
+.check, .check input, input[type='range'] { cursor: pointer; }
+@media (hover: hover) and (pointer: fine) {
+  :is(.btn:not(.quiet), .tile, .hand, .pause, .four-pop.can):hover:not(:disabled, :active) { filter: brightness(1.07) saturate(1.05); transform: translateY(-1px); }
+  .choice.on:hover { filter: brightness(1.07); }
+  :is(.btn.quiet, .face, .react, .undo, .choice:not(.on)):hover:not(:disabled, :active) { background-color: color-mix(in srgb, var(--ink) 8%, transparent); }
+  :is(input[type='text'], textarea):hover { border-color: var(--wood-dark); }
+  .check input:hover { filter: brightness(1.1); }
+  .logo-pieces .piece { cursor: pointer; }
+  /* On the boards: what can be played, and nothing that isn't plain already. */
+  .cell:hover:not(:disabled) { background: rgb(255 240 190 / .28); }
+  .card:hover:not(:disabled) { filter: brightness(1.12); translate: 0 -2px; }
+  .domino.fits:hover:not(:disabled, .chosen) { translate: 0 -10px; }
+  .ghost:hover { animation: none; }
+  :is(.grid-cell, .point).movable:hover .disc { filter: brightness(1.12) drop-shadow(0 4px 3px rgb(0 0 0 / .4)); }
+  .checks .open:hover::after { inset: 24%; opacity: 1; }
+  .point.open:hover::after { inset: 16%; }
+  .point.target:hover { animation: none; box-shadow: 0 0 0 5px #ffe08a; }
+  .placing .ship:hover:not(.held) .boat { filter: brightness(1.08) drop-shadow(0 5px 5px rgb(0 0 0 / .4)); }
+}
 
 @keyframes drop { from { transform: scale(1.5); opacity: 0; } }
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } }

@@ -17,7 +17,7 @@ import { openRoom, newRoomCode, cleanCode, CODE_LENGTH } from './shell/network.j
 import { getSettings, changeSettings, myself, saveSlot, loadSlot, read, write } from './shell/save.js';
 import { createNavigation } from './shell/navigation.js';
 import { cleanName, NAME_LENGTH } from './shell/messages.js';
-import { keepAwake, preventAccidents } from './shell/phone.js';
+import { keepAwake, watchTouches, preventAccidents } from './shell/phone.js';
 import { qrGrid, qrPath } from './shell/qr.js';
 import * as Diagnostics from './shell/diagnostics.js';
 import * as Updates from './shell/updates.js';
@@ -932,8 +932,15 @@ function render({ dialogs: redrawDialog = true } = {}) {
   app.inert = !!currentDialog();
   document.body.classList.toggle('playing', screen === 'game');
   playMusic(...tune());
-  keepAwake(screen === 'game' || screen === 'waiting' || screen === 'connecting');
+  keepAwake(awakeFor());
   navigation.refresh();
+}
+
+// Minutes the screen stays lit without a touch. Online it's longer, even when
+// paused: a phone that goes to sleep drops out of the match.
+function awakeFor() {
+  if (screen === 'waiting' || screen === 'connecting' || (screen === 'game' && online)) return 15;
+  return screen === 'game' && !['pause', 'result'].includes(matchDialog()) ? 5 : 0;
 }
 
 // One tune for the menus and one for each type of game, livelier in the final
@@ -985,6 +992,7 @@ function boot() {
   document.documentElement.lang = language;
   applyTheme();
   preventAccidents();
+  watchTouches();
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
   document.addEventListener('click', (e) => { if (e.target.closest('.btn, .choice, .pause, .small-tiles .tile')) playSound('tap'); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden && !session && !online) Updates.lookForUpdate(); });

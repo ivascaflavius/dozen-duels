@@ -73,6 +73,7 @@ export function mount(root, { onMove }) {
     points.forEach((el, p) => {
       el.classList.toggle('chosen', p === input.from);
       el.classList.toggle('open', targets.includes(p) || moves.some((m) => m.type === 'put' && m.to === p));
+      el.classList.toggle('movable', moves.some((m) => m.type === 'slide' && m.from === p));
       el.classList.toggle('target', moves.some((m) => m.type === 'remove' && m.at === p));
     });
   }

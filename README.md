@@ -2,7 +2,7 @@
 
 # Dozen Duels
 
-Twelve quick two-player games for your phone. Play a friend online, share one phone, or take on the computer.
+Twelve quick two-player games for your phone. Play a friend online, share one screen, or take on the computer.
 
 ### [▶ Play it now](https://ivascaflavius.github.io/dozen-duels/)
 
@@ -37,8 +37,8 @@ Each one has a short animated guide, so you can start a game you've never played
 
 ## Ways to play
 
-- **Online:** one player hosts and the other types a five-character code or scans a QR code. After that, you can meet again without a code. Send each other quick reactions while you play. The two phones connect directly, with no game server in between.
-- **Same phone:** take turns. Games with secrets cover the screen while you pass the phone.
+- **Online:** one player hosts and the other types a five-character code or scans a QR code. After that, you can meet again without a code. Send each other quick reactions while you play. The two devices connect directly, with no game server in between.
+- **Same screen:** take turns on one phone, tablet or computer. Games with secrets cover the screen while you hand it over.
 - **Computer:** Easy, Normal or Hard. It never peeks.
 
 Play a single game, or make a match of it:
@@ -54,8 +54,8 @@ There's also a **daily challenge** that's the same for everyone, and **records**
 ## Good to know
 
 - Both players need the same version. The game looks for updates before you go online.
-- Some mobile networks block direct connections between phones. If you can't connect, try Wi-Fi.
-- Names, matches and records stay on your phone. Playing online shows your internet address to the other player and to the services that help you find each other.
+- Some mobile networks block direct connections between players. If you can't connect, try Wi-Fi.
+- Names, matches and records stay on your device. Playing online shows your internet address to the other player and to the services that help you find each other.
 
 ## Run it yourself
 

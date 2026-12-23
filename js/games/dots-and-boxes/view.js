@@ -1,5 +1,6 @@
 import { h, drawing } from '../../shell/dom.js';
 import { hop, dim } from '../../shell/finish.js';
+import { isAiming, onLeave } from '../../shell/touch.js';
 import { T } from '../../text.js';
 import { SIZE, LINE_COUNT, countPoints } from './rules.js';
 
@@ -68,9 +69,10 @@ export function mount(root, { onMove }) {
   const aim = (line) => { if (line !== aimed) { aimed = line; draw(); } };
   const play = (line) => { if (canAct && line !== null) onMove({ type: 'line', line }); };
   board.addEventListener('pointerdown', (e) => { if (canAct) { board.setPointerCapture(e.pointerId); aim(lineAt(e)); } });
-  board.addEventListener('pointermove', (e) => { if (canAct && board.hasPointerCapture(e.pointerId)) aim(lineAt(e)); });
+  board.addEventListener('pointermove', (e) => { if (canAct && isAiming(board, e)) aim(lineAt(e)); });
   board.addEventListener('pointerup', () => { const line = aimed; aim(null); play(line); });
   board.addEventListener('pointercancel', () => aim(null));
+  onLeave(board, () => aim(null));
   board.addEventListener('keydown', (e) => {
     const { line } = e.target.dataset || {};
     if (line !== undefined && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); play(Number(line)); }

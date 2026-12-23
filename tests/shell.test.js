@@ -191,3 +191,8 @@ test('every icon asked for exists', async () => {
   assert.ok(names.length > 60, `${names.length} found`);
   assert.deepEqual(names.filter((name) => !isSign(name)), []);
 });
+
+test('the light theme asks browsers not to darken it, and the dark one is declared as dark', () => {
+  const css = readFileSync('style.css', 'utf8');
+  assert.deepEqual([...css.matchAll(/color-scheme: ([a-z ]+);/g)].map((m) => m[1]), ['only light', 'dark', 'dark']);
+});

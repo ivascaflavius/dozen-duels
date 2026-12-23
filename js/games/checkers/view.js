@@ -41,6 +41,7 @@ export function mount(root, { onMove }) {
       el.classList.toggle('chosen', cell === input.from);
       el.classList.toggle('must', forced && cell !== input.from && moves.some((m) => m.from === cell));
       el.classList.toggle('open', targets.includes(cell));
+      el.classList.toggle('movable', moves.some((m) => m.from === cell));
     });
   }
 

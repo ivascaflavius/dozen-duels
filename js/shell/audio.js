@@ -6,6 +6,7 @@ import { getSettings } from './save.js';
 import { createMusic } from './music.js';
 
 const LEVEL = 2;
+const FADE_OUT_MS = 1500;
 let ctx = null;
 let out = null;
 let hiss = null;
@@ -118,11 +119,19 @@ export function playSound(name) {
 
 // Browsers only allow sound after a tap, and nothing should play while away.
 document.addEventListener('pointerdown', () => { if (!getSettings().muted && start()) updateMusic(); });
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) ctx?.suspend().catch(() => {});
-  else if (ctx && !getSettings().muted) ctx.resume().catch(() => {});
-  updateMusic();
-});
+document.addEventListener('visibilitychange', updateMusic);
+
+// The sound system itself sleeps while there's nothing to hear. After muting
+// the music fades out first.
+let sleepTimer = null;
+function rest() {
+  const { muted, volume, music: musicVolume } = getSettings();
+  const isSilent = muted || (!volume && !musicVolume);
+  clearTimeout(sleepTimer);
+  sleepTimer = null;
+  if (document.hidden) ctx.suspend().catch(() => {});
+  else if (!isSilent) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); } else if (ctx.state === 'running') sleepTimer = setTimeout(() => ctx.suspend().catch(() => {}), FADE_OUT_MS);
+}
 
 // ---- music. Called whenever the screen or a setting changes; asking for what
 // is already playing does nothing.
@@ -134,6 +143,7 @@ export function playMusic(name, lively = false, tense = false) {
 function updateMusic() {
   const { muted, music: volume } = getSettings();
   if (!music) return; // nothing until the first tap
+  rest();
   if (muted || !volume || document.hidden) music.stop();
   else if (wantedTrack) music.play(wantedTrack.name, wantedTrack.lively, volume / 100, wantedTrack.tense);
 }

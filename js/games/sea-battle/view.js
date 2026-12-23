@@ -1,6 +1,7 @@
 import { h } from '../../shell/dom.js';
 import { labeled } from '../../shell/icons.js';
 import { reducedMotion } from '../../shell/canvas.js';
+import { isAiming, onLeave } from '../../shell/touch.js';
 import { T } from '../../text.js';
 import { boat } from './ships.js';
 import { SIZE, FLEET, shipCells, fleetCells, randomLayout } from './rules.js';
@@ -148,9 +149,10 @@ function sea(className, onFire) {
       if (aimed !== null) cells[aimed].classList.add('aimed');
     };
     grid.addEventListener('pointerdown', (e) => { if (open) { grid.setPointerCapture(e.pointerId); aim(squareAt(grid, e)); } });
-    grid.addEventListener('pointermove', (e) => { if (open && grid.hasPointerCapture(e.pointerId)) aim(squareAt(grid, e)); });
+    grid.addEventListener('pointermove', (e) => { if (open && isAiming(grid, e)) aim(squareAt(grid, e)); });
     grid.addEventListener('pointerup', () => { const cell = aimed; aim(null); if (open && cell !== null) onFire(cell); });
     grid.addEventListener('pointercancel', () => aim(null));
+    onLeave(grid, () => aim(null));
   }
 
   // The ship on this square goes down, stern last.

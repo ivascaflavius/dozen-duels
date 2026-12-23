@@ -1,6 +1,7 @@
 import { h } from '../../shell/dom.js';
 import { disc3d, sign } from '../../shell/icons.js';
 import { hop } from '../../shell/finish.js';
+import { isAiming, onLeave } from '../../shell/touch.js';
 import { T } from '../../text.js';
 import { COLS, ROWS, MOVE_LIMIT, landing, canPop } from './rules.js';
 
@@ -35,9 +36,10 @@ export function mount(root, { onMove }) {
     return inside && col >= 0 && col < COLS && landing(view.board, col) >= 0 ? col : null;
   };
   area.addEventListener('pointerdown', (e) => { if (canAct) { area.setPointerCapture(e.pointerId); aim(columnAt(e)); } });
-  area.addEventListener('pointermove', (e) => { if (canAct && area.hasPointerCapture(e.pointerId)) aim(columnAt(e)); });
+  area.addEventListener('pointermove', (e) => { if (canAct && isAiming(area, e)) aim(columnAt(e)); });
   area.addEventListener('pointerup', () => { const col = aimed; aim(null); if (col !== null) drop(col); });
   area.addEventListener('pointercancel', () => aim(null));
+  onLeave(area, () => aim(null));
 
   return {
     update(next, info) {

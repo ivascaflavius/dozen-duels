@@ -1,15 +1,21 @@
 // touch.js
 // Touch and keyboard input shared by the board games.
 
+// A mouse shows where a move would go before anything is pressed. A finger
+// can't, so there it takes a press.
+export const isAiming = (el, e) => el.hasPointerCapture(e.pointerId) || (e.pointerType === 'mouse' && !e.buttons);
+export const onLeave = (el, leave) => el.addEventListener('pointerleave', (e) => { if (!el.hasPointerCapture(e.pointerId)) leave(); });
+
 // Pick one spot: press, slide to adjust, and it counts when the finger lifts.
 // spotAt(event) -> spot or null, already limited to what may be picked.
 export function pickSpot(el, { spotAt, onAim, onPick }) {
   let aimed = null;
   const aim = (spot) => { if (spot !== aimed) { aimed = spot; onAim(spot); } };
   el.addEventListener('pointerdown', (e) => { el.setPointerCapture(e.pointerId); aim(spotAt(e)); });
-  el.addEventListener('pointermove', (e) => { if (el.hasPointerCapture(e.pointerId)) aim(spotAt(e)); });
+  el.addEventListener('pointermove', (e) => { if (isAiming(el, e)) aim(spotAt(e)); });
   el.addEventListener('pointerup', () => { const spot = aimed; aim(null); if (spot !== null) onPick(spot); });
   el.addEventListener('pointercancel', () => aim(null));
+  onLeave(el, () => aim(null));
 }
 
 // Move a piece: tap it and then where it goes, or drag it there.
