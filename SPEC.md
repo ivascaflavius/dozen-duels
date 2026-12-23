@@ -1,6 +1,6 @@
 # Dozen Duels: specification
 
-Status: agreed concept, nothing built yet. Last updated 2026-12-23.
+Status: stage 1 is built and awaiting its test on two real phones (see 8). Last updated 2026-12-23.
 
 **†** marks a detail chosen as a sensible default rather than discussed one by one. Change any of them freely, ideally before the game in question is built.
 
@@ -232,25 +232,26 @@ Use the generic names above. Avoid Connect Four, Battleship, Othello and Duck Hu
 ### 5.2 Layout
 
 ```
-index.html  style.css  sw.js  manifest.webmanifest
+index.html  style.css
 js/
-  main.js            startup and menu
+  main.js            startup, menus, dialogs
+  text.js            all wording
+  version.js         bump when messages, events or states change shape
   shell/
-    match.js         series rules: bans, choosing, scoring (pure)
+    match.js         a run of games: who starts, the tally; later bans, choosing, scoring
     session.js       runs the current game; the same for all three modes
-    network.js       Trystero room and messages
-    sync.js          event log and reconnecting
-    throw.js         Rock Paper Scissors, for the shell and for games (pure)
-    computer.js      asks a game for its AI move, adds a natural pause
-    text.js          all wording
+    sync.js          the event log of one game
+    link.js          keeps two phones the same; reconnecting
+    messages.js      checks everything received
+    network.js       the only file that talks to Trystero
     diagnostics.js   connection details
-    navigation.js    screens and the back button
-    phone.js         keeping the screen awake, install prompt, vibration
-    timer.js  save.js  settings.js  records.js
-    screens.js  dialogs.js  audio.js  icons.js  rng.js
+    navigation.js    the back button
+    phone.js         keeping the screen awake, preventing accidents
+    throw.js         Rock Paper Scissors, for the shell and for games (pure)
+    timer.js  save.js  rng.js  qr.js  dom.js
   games/
     index.js         the list of all games
-    tic-tac-toe/     rules.js  ai.js  view.js
+    tic-tac-toe/     index.js  rules.js  ai.js  view.js
     sea-battle/      ...
 tests/
 ```
@@ -268,6 +269,7 @@ export default {
 
   // Rules: pure, with no DOM, clock, network or unseeded randomness
   createState({ starter, options, random }),
+  isValidState(state),       // could this starting state be real? For received matches
   activeSeats(state),        // ['host'], ['guest'], or both at once
   legalMoves(state, seat),
   prepare(state, seat, move, random),  // move -> event, with any luck filled in
@@ -277,10 +279,11 @@ export default {
 
   // Behavior
   timeoutMove(state, seat, random),
+  decisionSeconds(state),    // optional; 30 if missing
   chooseAiMove(view, seat, level, random),
 
   // Screen
-  mount(root, { onMove, playSound, settings }),   // -> { update(view), destroy() }
+  mount(root, { onMove, playSound, settings }),   // -> { update(view, { canAct, names }), destroy() }
 };
 ```
 
@@ -297,12 +300,14 @@ Rules that matter:
 
 | Message | Purpose |
 |---|---|
-| `HELLO` | Name, player ID, app version |
+| `HELLO` | Host tells a phone that arrives it's the host, with its app version |
+| `JOIN` | Guest answers with name, player ID and app version |
 | `WELCOME` / `ROOM_FULL` | Host accepts the first guest, with a pair key if they're new, and turns away anyone else |
 | `EVENT` | A game move or match action (ban, choose, next game) |
 | `SYNC` / `MISSING` | Compare progress after a reconnect, then send what's missing |
 | `SNAPSHOT` | The full match, if one side has lost it |
 | `PAUSE` / `RESUME` / `QUIT` | Match control |
+| `REMATCH` | Guest asks the host for another game |
 | `EMOTE` | One of a fixed set of reactions, sent by number |
 
 Every `EVENT` carries `matchId`, `gameNumber`, `seat`, `n` (that seat's own counter) and `after` (how many of the other seat's events had been applied). A phone:
@@ -391,7 +396,7 @@ All 12 games should feel like pieces from the same box: warm wood boards, chunky
 
 ### 5.11 Performance
 
-Pick one mid-range Android phone in stage 1 and use it for every check below.
+Pick one mid-range Android phone for the stage 1 phone test and use it for every check below.
 
 | What | Target† |
 |---|---|
@@ -483,7 +488,9 @@ A single game skips 4, 5 and 9. Full Dozen and Playlist skip 4, and Playlist als
 | **4. Touch** | Darts, Shooting Gallery, Full Dozen | Both feel fair and meet the 5.11 targets on one iPhone and one Android phone, and a Full Dozen can be completed |
 | **5. Finish** | Records with backup, undo, daily challenge, How to play, installing, offline play and updates, music, final art | Installs and plays offline. An update arriving mid-match doesn't interrupt it. Someone new can start a match without help |
 
-**Early experiment, during stage 1 or 2:** a rough, throwaway Darts throw on a real phone. Whether the aim and flick feel good is the biggest unknown among the games. If it doesn't work after a few tries, change the control or swap the game before stage 4.
+**Stage 1 so far:** everything in its row is built. Automated tests cover the rules, reconnecting and message checks, and a real connection worked between two browser windows on one computer. The phone tests in the last column still have to be done.
+
+**Early experiment, now for stage 2:** a rough, throwaway Darts throw on a real phone. Whether the aim and flick feel good is the biggest unknown among the games. If it doesn't work after a few tries, change the control or swap the game before stage 4.
 
 Stop after stage 2 and play it with a few people. If they don't ask for a rematch, fix that before adding games.
 
@@ -514,4 +521,4 @@ For the shell:
 | **Which Trystero version and strategy?** | Ladders & Fangs loads version 0.20.0 with the torrent strategy from a CDN, so online play depends on both | Start with the same, then compare other strategies on real phones |
 | **Is the name free?** | A web search found no game called Dozen Duels, but stores and trademarks weren't checked | Check before publicizing it |
 | **Are the lengths right?** | A Quick 5 that drags loses its appeal | Time real games in stage 2, then adjust boards and limits |
-| **Is Vanishing Tic-Tac-Toe fair to both starters?** | Going first may be a big advantage | Simulate it. Each player starts one round, and a third is decided by Rock Paper Scissors, which should soften it |
+| **Is Vanishing Tic-Tac-Toe fair to both starters?** | Simulated over 300 rounds each: no advantage between two Normal computers, but between two Hard ones the starter won 87% | Each player starts one round, so it evens out, but between strong players the third round is largely settled by the Rock Paper Scissors throw. Watch for this in playtests |

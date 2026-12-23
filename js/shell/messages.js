@@ -1,0 +1,102 @@
+// messages.js
+// Everything arriving from another phone passes through parseMessage(), which
+// returns a clean copy or null. Nothing else may be trusted.
+
+export const NAME_LENGTH = 16;
+const MAX_SIZE = 64 * 1024;
+const MAX_ENTRIES = 1000;
+const SEATS = ['host', 'guest'];
+
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const isText = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
+const isCount = (v) => Number.isInteger(v) && v >= 0 && v <= 100000;
+
+export function cleanName(name, fallback = 'Player') {
+  const text = typeof name === 'string' ? name.replace(/[\p{C}\s]+/gu, ' ').trim() : '';
+  return [...text].slice(0, NAME_LENGTH).join('').trim() || fallback;
+}
+
+function seatCounts(v, extra = []) {
+  if (!isObject(v)) return null;
+  const keys = [...SEATS, ...extra];
+  return keys.every((k) => isCount(v[k])) ? Object.fromEntries(keys.map((k) => [k, v[k]])) : null;
+}
+
+function parseEntry(v) {
+  if (!isObject(v) || !SEATS.includes(v.seat) || !isCount(v.n) || v.n < 1 || !isCount(v.after)) return null;
+  if (!isObject(v.event) || !isText(v.event.type, 20)) return null;
+  const entry = { seat: v.seat, n: v.n, after: v.after, event: v.event };
+  if (v.auto === true) entry.auto = true;
+  return entry;
+}
+
+function parseEntries(v) {
+  if (!Array.isArray(v) || v.length > MAX_ENTRIES) return null;
+  const entries = v.map(parseEntry);
+  return entries.includes(null) ? null : entries;
+}
+
+export function parseSnapshot(v) {
+  if (!isObject(v) || !isText(v.id, 40) || !isText(v.gameId, 30) || !isCount(v.gameNumber) || !SEATS.includes(v.starter)) return null;
+  const entries = parseEntries(v.entries);
+  const tally = seatCounts(v.tally, ['draw']);
+  if (!entries || !tally || !isObject(v.initial) || !isObject(v.names)) return null;
+  return {
+    id: v.id,
+    mode: 'online',
+    gameId: v.gameId,
+    gameNumber: v.gameNumber,
+    starter: v.starter,
+    level: null,
+    options: isObject(v.options) && isText(v.options.mode, 20) ? { mode: v.options.mode } : {},
+    names: { host: cleanName(v.names.host), guest: cleanName(v.names.guest) },
+    tally,
+    initial: v.initial,
+    entries,
+  };
+}
+
+const person = (m) => (isText(m.version, 20) && isText(m.id, 40) ? { version: m.version, id: m.id, name: cleanName(m.name) } : null);
+const place = (m) => (isText(m.matchId, 40) && isCount(m.gameNumber) ? { matchId: m.matchId, gameNumber: m.gameNumber } : null);
+
+const PARSERS = {
+  HELLO: (m) => (isText(m.version, 20) ? { version: m.version } : null),
+  JOIN: person,
+  WELCOME: person,
+  ROOM_FULL: () => ({}),
+  EVENT(m) {
+    const where = place(m);
+    const entry = parseEntry(m.entry);
+    return where && entry ? { ...where, entry } : null;
+  },
+  SYNC(m) {
+    const reply = m.reply === true;
+    if (m.matchId === null) return { matchId: null, reply };
+    const where = place(m);
+    const counts = seatCounts(m.counts);
+    return where && counts ? { ...where, counts, reply } : null;
+  },
+  MISSING(m) {
+    const where = place(m);
+    const entries = parseEntries(m.entries);
+    return where && entries ? { ...where, entries } : null;
+  },
+  SNAPSHOT(m) {
+    const match = parseSnapshot(m.match);
+    return match ? { match, force: m.force === true } : null;
+  },
+  PAUSE: () => ({}),
+  RESUME: () => ({}),
+  REMATCH: () => ({}),
+  QUIT: () => ({}),
+};
+
+export function parseMessage(data) {
+  try {
+    if (!isObject(data) || !Object.hasOwn(PARSERS, data.type) || JSON.stringify(data).length > MAX_SIZE) return null;
+    const body = PARSERS[data.type](data);
+    return body && { type: data.type, ...body };
+  } catch (err) {
+    return null;
+  }
+}
