@@ -7,7 +7,7 @@ import { randomText } from './rng.js';
 
 const PREFIX = 'dozenDuels.';
 
-function read(key) {
+export function read(key) {
   try {
     return JSON.parse(localStorage.getItem(PREFIX + key));
   } catch (err) {
@@ -15,7 +15,7 @@ function read(key) {
   }
 }
 
-function write(key, value) {
+export function write(key, value) {
   try {
     if (value === null) localStorage.removeItem(PREFIX + key);
     else localStorage.setItem(PREFIX + key, JSON.stringify(value));
@@ -25,7 +25,7 @@ function write(key, value) {
 }
 
 // ---- settings
-const DEFAULTS = { name: '', rivalName: '', theme: 'auto', timer: false, level: 'normal', game: 'tic-tac-toe', mode: 'vanishing' };
+const DEFAULTS = { name: '', rivalName: '', theme: 'auto', timer: false, level: 'normal', format: 'quick5', game: 'tic-tac-toe', mode: 'vanishing', volume: 80, muted: false };
 let settings = { ...DEFAULTS, ...read('settings.v1') };
 
 export const getSettings = () => settings;
@@ -47,7 +47,7 @@ export function myself() {
 
 // ---- unfinished matches: 'local' (also the computer) and 'online'
 // local:  { match }
-// online: { role, code, opponentId, game, options, match | null }
+// online: { role, code | null, friendId | null, opponentId, format, game, options, over, match | null }
 export function saveSlot(slot, value) {
   write(`${slot}.v1`, value && { ...value, savedAt: Date.now() });
 }

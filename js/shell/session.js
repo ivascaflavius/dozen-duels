@@ -4,11 +4,15 @@
 // read from it and are told through onChange when something is different.
 
 import { Countdown } from './timer.js';
+import { Match } from './match.js';
+import { loadGame } from '../games/index.js';
 
 const COMPUTER = 'guest';
 const COMPUTER_PAUSE_MS = 700;
 const PASS_DELAY_MS = 1500; // time to see your last move before the cover
 const DECISION_SECONDS = 30;
+// Steps that lead straight on, once there's been time to see how they ended.
+const LEADS_ON_MS = { choose: 1300, starter: 2200 };
 
 export class Session {
   // callbacks: { onChange(), onTick(time | null), save(match) }
@@ -61,20 +65,54 @@ export class Session {
   // '@quit' gives the game away; '@claim' takes it from someone who has gone.
   giveUp(type) {
     const seat = this.viewer || 'host';
-    if (this.outcome) return;
+    if (this.match.finished()) return;
     const entry = this.match.log.play(seat, { type });
     if (entry) this.link?.sendEntry(entry);
     this.update();
   }
 
-  // Only for the host when online.
-  nextGame(choice) {
-    const next = this.match.nextGame({ ...choice, random: this.random });
+  // The host's phone moves an online match along; a guest can only ask.
+  get leads() { return !this.link || this.link.seat === 'host'; }
+
+  // From a finished game to whatever follows it in the series.
+  advance() {
+    if (!this.leads) { this.link.requestNext(); return Promise.resolve(); }
+    return this.#begin(this.match.plan(this.random));
+  }
+
+  // The same again, or with { format, gameId, options }.
+  playAgain(choice) {
+    return this.#begin(this.match.finished() && this.match.planAgain(choice, this.random));
+  }
+
+  async #begin(setup) {
+    const from = this.match;
+    if (!setup || this.moving === from) return; // not over yet, or pressed twice
+    this.moving = from;
+    try {
+      await loadGame(setup.gameId);
+    } finally {
+      this.moving = null;
+    }
+    if (this.closed || this.match !== from || from.log.abandoned) return;
+    const next = Match.start(setup, this.random);
+    next.names = from.names;
     if (this.link) this.link.startMatch(next);
     else this.localMatch = next;
+    clearTimeout(this.leadTimer);
+    this.leadTimer = null;
     this.countdown.clear();
     if (this.mode === 'local') this.#seatFirst();
     this.update();
+  }
+
+  #leadOn() {
+    const delay = LEADS_ON_MS[this.match.kind];
+    if (!delay || !this.leads || this.leadTimer || this.stopped || !this.outcome || this.match.finished()) return;
+    this.leadTimer = setTimeout(() => {
+      this.leadTimer = null;
+      if (!this.closed && !this.stopped) this.advance();
+    }, delay);
   }
 
   // Call after anything changes, including from the link.
@@ -84,6 +122,7 @@ export class Session {
     if (this.mode === 'local') this.#seatNext();
     if (this.mode === 'computer') this.#runComputer();
     this.#runTimer();
+    this.#leadOn();
     this.callbacks.onChange();
   }
 
@@ -91,6 +130,7 @@ export class Session {
     this.closed = true;
     clearTimeout(this.computerTimer);
     clearTimeout(this.passTimer);
+    clearTimeout(this.leadTimer);
     this.countdown.clear();
   }
 
@@ -124,7 +164,7 @@ export class Session {
       this.viewer = null;
       this.cover = next;
       this.update();
-    }, PASS_DELAY_MS);
+    }, this.match.rules.passDelay ?? PASS_DELAY_MS);
   }
 
   // ---- computer
@@ -135,7 +175,7 @@ export class Session {
       const { rules, state, level } = this.match;
       if (this.closed || this.stopped) return;
       this.#play(COMPUTER, rules.chooseAiMove(rules.viewFor(state, COMPUTER), COMPUTER, level, this.random), false);
-    }, COMPUTER_PAUSE_MS + this.random() * 500);
+    }, (this.match.rules.computerPause ?? COMPUTER_PAUSE_MS) + this.random() * 500);
   }
 
   // ---- turn timer: each phone only runs its own player's clock

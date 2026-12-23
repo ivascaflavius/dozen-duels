@@ -97,3 +97,4 @@ export function viewFor(s, seat) {
 }
 
 export const timeoutMove = (s, seat, random) => pickOne(legalMoves(s, seat), random);
+export const soundFor = (s, event) => (event.type === 'throw' ? 'tap' : 'place');

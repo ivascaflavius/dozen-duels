@@ -1,0 +1,100 @@
+// audio.js
+// Every sound is made in the browser, so there's nothing to download. The
+// wooden voices come from Ladders & Fangs.
+
+import { getSettings } from './save.js';
+
+const LEVEL = 2;
+let ctx = null;
+let out = null;
+let hiss = null;
+
+function start() {
+  if (!ctx) {
+    const Context = window.AudioContext || window.webkitAudioContext;
+    if (!Context) return false;
+    ctx = new Context();
+    const limiter = ctx.createDynamicsCompressor(); // stacked sounds never clip
+    limiter.threshold.value = -14;
+    out = ctx.createGain();
+    out.connect(limiter).connect(ctx.destination);
+    hiss = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const data = hiss.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+  }
+  if (ctx.state !== 'running') ctx.resume().catch(() => {});
+  out.gain.value = (getSettings().volume / 100) * LEVEL;
+  return true;
+}
+
+function envelope(at, peak, attack, decay) {
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, at);
+  gain.gain.exponentialRampToValueAtTime(peak, at + attack);
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + attack + decay);
+  gain.connect(out);
+  return gain;
+}
+
+function tone(freq, { to, at = 0, type = 'sine', gain = 0.2, attack = 0.004, decay = 0.2 } = {}) {
+  const from = ctx.currentTime + at;
+  const osc = ctx.createOscillator();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, from);
+  if (to) osc.frequency.exponentialRampToValueAtTime(to, from + attack + decay);
+  osc.connect(envelope(from, gain, attack, decay));
+  osc.start(from);
+  osc.stop(from + attack + decay + 0.05);
+}
+
+function noise(freq, { to, q = 1, at = 0, gain = 0.2, attack = 0.003, decay = 0.1 } = {}) {
+  const from = ctx.currentTime + at;
+  const source = ctx.createBufferSource();
+  source.buffer = hiss;
+  source.loop = true;
+  const filter = ctx.createBiquadFilter();
+  filter.type = 'bandpass';
+  filter.Q.value = q;
+  filter.frequency.setValueAtTime(freq, from);
+  if (to) filter.frequency.exponentialRampToValueAtTime(to, from + attack + decay);
+  source.connect(filter).connect(envelope(from, gain, attack, decay));
+  source.start(from, Math.random() * 0.5);
+  source.stop(from + attack + decay + 0.05);
+}
+
+// Struck wood: a short fundamental, its overtone, and a tick.
+function wood(freq, gain = 0.3, at = 0) {
+  tone(freq, { at, gain, attack: 0.002, decay: 0.12 });
+  tone(freq * 2.76, { at, gain: gain * 0.35, attack: 0.001, decay: 0.05 });
+  noise(2600, { at, q: 1.5, gain: gain * 0.35, decay: 0.02 });
+}
+
+const chime = (freq, gain, at) => { tone(freq, { at, type: 'triangle', gain, decay: 0.45 }); wood(freq, gain * 0.5, at); };
+
+const SOUNDS = {
+  tap: () => wood(520, 0.1),
+  place: () => wood(262, 0.3),
+  drop: () => { wood(200, 0.32, 0.16); wood(230, 0.12, 0.25); },
+  flip: () => { noise(1400, { to: 3800, q: 0.8, gain: 0.14, attack: 0.02, decay: 0.07 }); wood(392, 0.12, 0.06); },
+  capture: () => { wood(330, 0.3); wood(440, 0.3, 0.09); chime(587, 0.16, 0.18); },
+  dice: () => [0, 0.07, 0.13].forEach((at, i) => { noise(1500 - i * 250, { at, q: 0.8, gain: 0.45 - i * 0.12, decay: 0.05 }); wood(190 + i * 30, 0.2 - i * 0.05, at); }),
+  bank: () => [392, 494, 659].forEach((freq, i) => chime(freq, 0.16, i * 0.07)),
+  bust: () => { tone(300, { to: 90, type: 'triangle', gain: 0.28, decay: 0.4 }); wood(110, 0.3, 0.3); },
+  splash: () => { noise(900, { to: 380, q: 0.6, gain: 0.3, attack: 0.02, decay: 0.32 }); tone(240, { to: 90, gain: 0.12, decay: 0.16 }); },
+  hit: () => { noise(700, { to: 160, q: 0.6, gain: 0.55, decay: 0.24 }); tone(150, { to: 45, gain: 0.45, decay: 0.3 }); wood(300, 0.25, 0.03); },
+  sunk: () => { SOUNDS.hit(); [330, 262, 196].forEach((freq, i) => wood(freq, 0.28, 0.2 + i * 0.12)); },
+  turn: () => { wood(392, 0.18, 0.25); wood(523, 0.18, 0.36); },
+  win: () => [392, 494, 587, 784, 587, 784].forEach((freq, i) => chime(freq, 0.2, [0, 0.12, 0.24, 0.36, 0.52, 0.64][i])),
+  lose: () => [392, 349, 311, 262].forEach((freq, i) => tone(freq, { to: freq * 0.97, at: i * 0.18, type: 'triangle', gain: 0.17, attack: 0.02, decay: 0.32 })),
+  draw: () => [392, 392].forEach((freq, i) => chime(freq, 0.18, i * 0.2)),
+};
+
+export function playSound(name) {
+  const { muted, volume } = getSettings();
+  if (muted || !volume || document.hidden || !SOUNDS[name] || !start()) return;
+  SOUNDS[name]();
+}
+
+// Browsers only allow sound after a tap, and nothing should play while away.
+document.addEventListener('pointerdown', () => { if (!getSettings().muted) start(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend().catch(() => {}); });

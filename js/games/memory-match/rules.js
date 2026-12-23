@@ -1,0 +1,68 @@
+// Memory Match rules (SPEC 4.8). 24 cards, 12 pairs.
+
+import { pickOne } from '../../shell/rng.js';
+
+export const PAIRS = 12;
+export const computerPause = 1500; // time to see the cards
+export const CARDS = PAIRS * 2;
+const SEATS = ['host', 'guest'];
+const other = (seat) => (seat === 'host' ? 'guest' : 'host');
+
+export function createState({ starter, random }) {
+  const deck = Array.from({ length: CARDS }, (_, i) => i % PAIRS);
+  for (let i = CARDS - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  // open: the first card of a turn. last: the pair just turned.
+  return { starter, turn: starter, deck, owners: Array(CARDS).fill(null), open: null, last: null, flips: [] };
+}
+
+export function isValidState(s) {
+  if (!s || !SEATS.includes(s.starter) || !Array.isArray(s.deck) || s.deck.length !== CARDS) return false;
+  if (Array.from({ length: PAIRS }, (_, face) => s.deck.filter((f) => f === face).length).some((n) => n !== 2)) return false;
+  return JSON.stringify(s) === JSON.stringify({ ...createState({ starter: s.starter, random: Math.random }), deck: s.deck });
+}
+
+const isOver = (s) => !s.owners.includes(null);
+export const activeSeats = (s) => (isOver(s) ? [] : [s.turn]);
+
+export function legalMoves(s, seat) {
+  if (!activeSeats(s).includes(seat)) return [];
+  return s.owners.flatMap((owner, card) => (owner || card === s.open ? [] : [{ type: 'flip', card }]));
+}
+
+export const prepare = (s, seat, move) => ({ ...move, seat });
+
+export function reduce(s, event) {
+  const { type, seat, card } = event || {};
+  if (type !== 'flip' || !activeSeats(s).includes(seat) || !Number.isInteger(card) || s.owners[card] !== null || card === s.open) return s;
+  const flips = [...s.flips, card];
+  if (s.open === null) return { ...s, flips, open: card, last: null };
+  const matched = s.deck[card] === s.deck[s.open];
+  return {
+    ...s,
+    flips,
+    open: null,
+    last: { seat, cards: [s.open, card], matched },
+    owners: matched ? s.owners.map((owner, i) => (i === card || i === s.open ? seat : owner)) : s.owners,
+    turn: matched ? seat : other(seat),
+  };
+}
+
+export const countPairs = (owners, seat) => owners.filter((owner) => owner === seat).length / 2;
+
+export function result(s) {
+  if (!isOver(s)) return null;
+  const [host, guest] = SEATS.map((seat) => countPairs(s.owners, seat));
+  return { winner: host === guest ? 'draw' : host > guest ? 'host' : 'guest', detail: `${host}–${guest}` };
+}
+
+// Only cards that have been turned are ever shown, as the order they were seen.
+export function viewFor(s, seat) {
+  const { deck, flips, ...rest } = s;
+  return { ...rest, seat, seen: flips.map((card) => ({ card, face: deck[card] })) };
+}
+
+export const timeoutMove = (s, seat, random) => pickOne(legalMoves(s, seat), random);
+export const soundFor = (s) => (s.last?.matched ? 'capture' : 'flip');

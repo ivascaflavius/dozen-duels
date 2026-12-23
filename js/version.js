@@ -1,3 +1,3 @@
 // Bump whenever messages, events or game states change shape: two phones can
 // only play each other on the same version.
-export const APP_VERSION = '0.1.0';
+export const APP_VERSION = '0.2.0';

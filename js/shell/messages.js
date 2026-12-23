@@ -2,10 +2,14 @@
 // Everything arriving from another phone passes through parseMessage(), which
 // returns a clean copy or null. Nothing else may be trusted.
 
+import { FORMATS } from './series.js';
+import { isListed } from '../games/index.js';
+
 export const NAME_LENGTH = 16;
 const MAX_SIZE = 64 * 1024;
 const MAX_ENTRIES = 1000;
 const SEATS = ['host', 'guest'];
+const KINDS = ['game', 'choose', 'starter', 'decider'];
 
 const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const isText = (v, max) => typeof v === 'string' && v.length > 0 && v.length <= max;
@@ -36,14 +40,32 @@ function parseEntries(v) {
   return entries.includes(null) ? null : entries;
 }
 
+function parseHistory(v) {
+  if (!Array.isArray(v) || v.length > 12) return null;
+  const ok = v.every((h) => isObject(h) && isText(h.gameId, 30) && [...SEATS, 'draw'].includes(h.winner) && SEATS.includes(h.chooser));
+  return ok ? v.map(({ gameId, winner, chooser }) => ({ gameId, winner, chooser })) : null;
+}
+
+const seatOrNull = (v) => (SEATS.includes(v) ? v : null);
+
 export function parseSnapshot(v) {
   if (!isObject(v) || !isText(v.id, 40) || !isText(v.gameId, 30) || !isCount(v.gameNumber) || !SEATS.includes(v.starter)) return null;
   const entries = parseEntries(v.entries);
   const tally = seatCounts(v.tally, ['draw']);
+  const history = parseHistory(v.history);
+  if (!history || !Object.hasOwn(FORMATS, v.format) || !KINDS.includes(v.kind) || !SEATS.includes(v.firstStarter)) return null;
+  if (v.format !== 'single' && (!SEATS.includes(v.firstChooser) || !SEATS.includes(v.chooser))) return null;
   if (!entries || !tally || !isObject(v.initial) || !isObject(v.names)) return null;
   return {
     id: v.id,
     mode: 'online',
+    format: v.format,
+    kind: v.kind,
+    history,
+    firstStarter: v.firstStarter,
+    firstChooser: seatOrNull(v.firstChooser),
+    chooser: seatOrNull(v.chooser),
+    pick: isListed(v.pick) ? v.pick : null,
     gameId: v.gameId,
     gameNumber: v.gameNumber,
     starter: v.starter,
@@ -62,7 +84,11 @@ const place = (m) => (isText(m.matchId, 40) && isCount(m.gameNumber) ? { matchId
 const PARSERS = {
   HELLO: (m) => (isText(m.version, 20) ? { version: m.version } : null),
   JOIN: person,
-  WELCOME: person,
+  WELCOME(m) {
+    const who = person(m);
+    return who && { ...who, pairKey: isText(m.pairKey, 40) ? m.pairKey : null };
+  },
+  NEXT: (m) => (isCount(m.gameNumber) ? { gameNumber: m.gameNumber } : null),
   ROOM_FULL: () => ({}),
   EVENT(m) {
     const where = place(m);

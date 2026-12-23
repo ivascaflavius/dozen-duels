@@ -1,6 +1,6 @@
 # Dozen Duels: specification
 
-Status: stage 1 is built and awaiting its test on two real phones (see 8). Last updated 2026-12-23.
+Status: stages 1 and 2 are built and awaiting their tests on real phones (see 8). Last updated 2026-12-23.
 
 **†** marks a detail chosen as a sensible default rather than discussed one by one. Change any of them freely, ideally before the game in question is built.
 
@@ -490,7 +490,15 @@ A single game skips 4, 5 and 9. Full Dozen and Playlist skip 4, and Playlist als
 
 **Stage 1 so far:** everything in its row is built. Automated tests cover the rules, reconnecting and message checks, and a real connection worked between two browser windows on one computer. The phone tests in the last column still have to be done.
 
-**Early experiment, now for stage 2:** a rough, throwaway Darts throw on a real phone. Whether the aim and flick feel good is the biggest unknown among the games. If it doesn't work after a few tries, change the control or swap the game before stage 4.
+**Stage 2 so far:** everything in its row is built. Automated tests play 300 whole random Quick 5 matches, and full ones were played in a browser against the computer and online between two windows. On one phone, three games in a row were played in the browser, not a whole match. The sounds have not been judged by ear.
+
+**What we learned about connecting (December 2026):**
+- Browsers hide a phone's local address behind a temporary name. On the network tested, a name more than about two minutes old could no longer be found, and going through the router's public address failed too. So each connection now runs in a hidden frame of its own, which gets a fresh name.
+- Trystero repeats a failed attempt only every minute or two, so the app reopens the room itself: every 16 seconds for the guest, every minute for the host.
+- Two of Trystero's four default matchmaking servers were down. The app lists three that work in `network.js`; check them now and then.
+- A first try between a MacBook and a Galaxy S25 Ultra on the same Wi-Fi failed, on the stage 1 version. The cause isn't known yet. If it still fails, that is a strong case for a TURN relay.
+
+**Early experiment, built in stage 2 as `experiments/darts.html`:** a rough, throwaway Darts throw on a real phone. Whether the aim and flick feel good is the biggest unknown among the games. If it doesn't work after a few tries, change the control or swap the game before stage 4.
 
 Stop after stage 2 and play it with a few people. If they don't ask for a rematch, fix that before adding games.
 

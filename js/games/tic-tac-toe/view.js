@@ -1,10 +1,9 @@
-import { h, piece, drawing } from '../../shell/dom.js';
+import { h, piece } from '../../shell/dom.js';
 import { T } from '../../text.js';
-import { PICKS } from '../../shell/throw.js';
+import { hands, threw } from '../../shell/hands.js';
 
 const text = T.ticTacToe;
 const RECAP_MS = 1700;
-const HANDS = { rock: '✊', paper: '✋', scissors: '✌️' };
 
 export function mount(root, { onMove }) {
   let view = null;
@@ -36,8 +35,7 @@ export function mount(root, { onMove }) {
   const wins = () => h('span', { class: 'pips' }, `${view.wins.host} – ${view.wins.guest}`);
 
   function throwMessage() {
-    const { last } = view.throw;
-    return text.threw(info.names.host, text.picks[last.host], info.names.guest, text.picks[last.guest], info.names[view.throw.winner]);
+    return `${threw(view.throw.last, info.names)} ${T.throw.won(info.names[view.throw.winner])}`;
   }
 
   function draw() {
@@ -60,11 +58,9 @@ export function mount(root, { onMove }) {
       const mine = view.throw.picks[view.seat];
       throwPanel.append(
         h('p', { class: 'throw-title' }, text.throwTitle),
-        h('div', { class: 'hands' }, PICKS.map((choice) => h('button', {
-          class: `hand${mine === choice ? ' chosen' : ''}`, type: 'button', disabled: !info.canAct, onclick: () => onMove({ type: 'throw', choice }),
-        }, drawing(HANDS[choice]), text.picks[choice]))),
+        hands(mine, info.canAct, (choice) => onMove({ type: 'throw', choice })),
       );
-      hint.textContent = mine ? text.picked : view.throw.attempt > 1 ? text.throwAgain : '';
+      hint.textContent = mine ? T.throw.picked : view.throw.attempt > 1 ? T.throw.again : '';
       return;
     }
     drawBoard({ marks: view.marks, fading: view.fading, playable: info.canAct });

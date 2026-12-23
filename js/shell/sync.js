@@ -19,6 +19,7 @@ export class GameLog {
     this.counts = { host: 0, guest: 0 };
     this.timeouts = { host: 0, guest: 0 }; // in a row
     this.forfeit = null; // { seat, reason: 'quit' | 'claim' | 'timeouts' }
+    this.abandoned = null; // the same, for someone leaving after the game was over
     this.held = [];
   }
 
@@ -74,19 +75,19 @@ export class GameLog {
 
   #apply(entry) {
     const { seat, event } = entry;
+    const over = !!this.outcome();
+    const gone = { '@quit': { seat, reason: 'quit' }, '@claim': { seat: other(seat), reason: 'claim' } }[event.type];
     // Something played just before a forfeit was known still counts as
     // received, but changes nothing.
-    if (!this.outcome()) {
-      if (event.type === '@quit') this.forfeit = { seat, reason: 'quit' };
-      else if (event.type === '@claim') this.forfeit = { seat: other(seat), reason: 'claim' };
-      else {
-        if (event.seat !== seat) return false;
-        const next = this.rules.reduce(this.state, event);
-        if (next === this.state) return false;
-        this.state = next;
-        this.timeouts[seat] = entry.auto ? this.timeouts[seat] + 1 : 0;
-        if (this.timeouts[seat] >= TIMEOUTS_TO_FORFEIT && !this.rules.result(next)) this.forfeit = { seat, reason: 'timeouts' };
-      }
+    if (gone && over) this.abandoned ||= gone;
+    else if (gone) this.forfeit = gone;
+    else if (!over) {
+      if (event.seat !== seat) return false;
+      const next = this.rules.reduce(this.state, event);
+      if (next === this.state) return false;
+      this.state = next;
+      this.timeouts[seat] = entry.auto ? this.timeouts[seat] + 1 : 0;
+      if (this.timeouts[seat] >= TIMEOUTS_TO_FORFEIT && !this.rules.result(next)) this.forfeit = { seat, reason: 'timeouts' };
     }
     this.counts[seat] = entry.n;
     this.entries.push(entry);

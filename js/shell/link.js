@@ -15,7 +15,7 @@ const HELLO_EVERY_MS = 3000;
 
 export class Link {
   // transport: { send(data, peerId), peers(), onMessage(fn), onPeerJoin(fn), onPeerLeave(fn), leave() }
-  // handlers:  { createMatch(guestName), onChange(), onNote(text) }
+  // handlers:  { createMatch(guestName), onChange(), onNext(gameNumber), onNote(text), pairKeyFor(id), onFriend({ id, name, pairKey }) }
   constructor({ role, transport, me, opponentId = null, match = null, version = APP_VERSION }, handlers) {
     Object.assign(this, { role, transport, me, opponentId, match, version, handlers });
     this.status = 'waiting'; // waiting | connected | lost | full | version | left
@@ -43,6 +43,9 @@ export class Link {
     this.paused = paused;
     this.#send({ type: paused ? 'PAUSE' : 'RESUME' });
   }
+
+  // Guest: asks the host to move the series on.
+  requestNext() { this.#send({ type: 'NEXT', gameNumber: this.match.gameNumber }); }
 
   requestRematch() { this.#send({ type: 'REMATCH' }); }
 
@@ -121,13 +124,16 @@ export class Link {
       if (this.opponentId && m.id !== this.opponentId) { this.#send({ type: 'ROOM_FULL' }, peerId); return; }
       if (m.version !== this.version) { this.#setStatus('version'); return; }
       this.#connect(peerId, m);
-      this.#send({ type: 'WELCOME', ...this.#identity() });
+      const pairKey = this.handlers.pairKeyFor?.(m.id) || null;
+      this.#send({ type: 'WELCOME', ...this.#identity(), pairKey });
+      if (pairKey) this.handlers.onFriend({ id: m.id, name: m.name, pairKey });
       if (this.paused) this.#send({ type: 'PAUSE' });
       return;
     }
     if (m.type === 'WELCOME') {
       if (this.role !== 'guest' || m.version !== this.version || (this.opponentId && m.id !== this.opponentId)) return;
       this.#connect(peerId, m);
+      if (m.pairKey) this.handlers.onFriend?.({ id: m.id, name: m.name, pairKey: m.pairKey });
       this.#sendSync();
       if (this.paused) this.#send({ type: 'PAUSE' });
       return;
@@ -152,6 +158,7 @@ export class Link {
       case 'PAUSE': this.opponentPaused = true; break;
       case 'RESUME': this.opponentPaused = false; break;
       case 'REMATCH': this.opponentWantsRematch = true; break;
+      case 'NEXT': if (this.role === 'host') this.handlers.onNext?.(m.gameNumber); return;
       case 'QUIT': this.#setStatus('left'); return;
       default: return;
     }

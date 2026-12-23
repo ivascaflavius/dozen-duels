@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Darts experiment</title>
+<!-- Throwaway: only here to find out how throwing should feel (SPEC 8). -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; overscroll-behavior: none; background: #2b1e17; color: #fbe9cd; font: 700 16px/1.35 ui-rounded, system-ui, sans-serif; }
+  body { position: fixed; inset: 0; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  header { position: relative; padding: calc(12px + env(safe-area-inset-top)) 16px 0; display: flex; gap: 10px; justify-content: space-between; align-items: center; z-index: 1; }
+  button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 12px; background: #8a5930; color: inherit; font: inherit; }
+  #log { position: absolute; left: 16px; right: 16px; bottom: calc(12px + env(safe-area-inset-bottom)); text-align: center; font-size: 14px; pointer-events: none; white-space: pre-line; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<header><span id="score"></span><button id="mode" type="button"></button></header>
+<div id="log"></div>
+<script type="module">
+const canvas = document.getElementById('c');
+const g = canvas.getContext('2d');
+const log = document.getElementById('log');
+const ORDER = [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5];
+const RINGS = { bull: 0.05, outer: 0.11, trebleIn: 0.56, trebleOut: 0.65, doubleIn: 0.91, double: 1 };
+// Two ways to throw, to compare: aim with the flick alone, or hold to aim
+// (the sight sways) and flick to let go.
+const MODES = {
+  flick: 'Flick only',
+  hold: 'Hold to aim, then flick',
+};
+let mode = 'hold';
+let W, H, R, cx, cy;
+let darts = [];
+let total = 0;
+let hold = null; // { points: [{x, y, t}], aim }
+let flying = null;
+
+function resize() {
+  const ratio = Math.min(2, devicePixelRatio || 1);
+  W = innerWidth; H = innerHeight;
+  canvas.width = W * ratio; canvas.height = H * ratio;
+  g.setTransform(ratio, 0, 0, ratio, 0, 0);
+  R = Math.min(W * 0.42, H * 0.27); cx = W / 2; cy = H * 0.36;
+}
+addEventListener('resize', resize);
+resize();
+
+function scoreAt(x, y) {
+  const r = Math.hypot(x, y);
+  if (r <= RINGS.bull) return [50, 'Bull!'];
+  if (r <= RINGS.outer) return [25, '25'];
+  if (r > RINGS.double) return [0, 'Miss'];
+  const n = ORDER[Math.floor(((Math.atan2(x, -y) + Math.PI * 2 + Math.PI / 20) % (Math.PI * 2)) / (Math.PI / 10))];
+  if (r > RINGS.trebleIn && r < RINGS.trebleOut) return [n * 3, `Treble ${n}`];
+  if (r > RINGS.doubleIn) return [n * 2, `Double ${n}`];
+  return [n, String(n)];
+}
+
+function board() {
+  const ring = (r, color) => { g.beginPath(); g.arc(cx, cy, r * R, 0, 7); g.fillStyle = color; g.fill(); };
+  ring(1.2, '#51311a'); ring(1.14, '#1f1510');
+  ORDER.forEach((n, i) => {
+    const from = (i - 0.5) * Math.PI / 10 - Math.PI / 2;
+    const wedge = (r, color) => { g.beginPath(); g.moveTo(cx, cy); g.arc(cx, cy, r * R, from, from + Math.PI / 10); g.fillStyle = color; g.fill(); };
+    const [plain, bright] = i % 2 ? ['#f3e2c4', '#3f7d3a'] : ['#3a2718', '#d0432f'];
+    wedge(RINGS.double, bright); wedge(RINGS.doubleIn, plain); wedge(RINGS.trebleOut, bright); wedge(RINGS.trebleIn, plain);
+    g.fillStyle = '#fbe9cd'; g.font = `800 ${R * 0.09}px ui-rounded, system-ui`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(n, cx + Math.sin(i * Math.PI / 10) * R * 1.07, cy - Math.cos(i * Math.PI / 10) * R * 1.07);
+  });
+  ring(RINGS.outer, '#3f7d3a'); ring(RINGS.bull, '#d0432f');
+}
+
+function dart(x, y, size, tilt = 0) {
+  g.save(); g.translate(x, y); g.rotate(tilt); g.scale(size, size);
+  g.lineCap = 'round';
+  g.strokeStyle = '#ddd'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, 14); g.stroke();
+  g.strokeStyle = '#8f5a2c'; g.lineWidth = 6; g.beginPath(); g.moveTo(0, 16); g.lineTo(0, 34); g.stroke();
+  g.fillStyle = '#2478a8'; g.beginPath(); g.moveTo(0, 34); g.lineTo(-10, 56); g.lineTo(0, 50); g.lineTo(10, 56); g.fill();
+  g.restore();
+}
+
+// The sight sways more the longer it's held, so waiting doesn't help.
+function sway(t) {
+  const size = R * (0.05 + Math.min(0.12, t / 25000));
+  return [Math.sin(t / 310) * size + Math.sin(t / 173) * size * 0.4, Math.cos(t / 270) * size + Math.sin(t / 141) * size * 0.4];
+}
+
+const AIM_LIFT = 0.42; // the sight sits this far above the finger, as a share of the height
+
+function frame(now) {
+  g.clearRect(0, 0, W, H);
+  board();
+  darts.forEach((d) => dart(cx + d.x * R, cy + d.y * R, 0.7, 0.12));
+  if (flying) {
+    const p = Math.min(1, (now - flying.start) / 260);
+    dart(flying.fromX + (flying.x - flying.fromX) * p, flying.fromY + (flying.y - flying.fromY) * p - Math.sin(p * Math.PI) * H * 0.06, 1.9 - 1.2 * p);
+    if (p === 1) land();
+  } else if (hold) {
+    const last = hold.points.at(-1);
+    if (mode === 'hold') {
+      const [sx, sy] = sway(now - hold.start);
+      hold.aim = [last.x + sx, last.y - H * AIM_LIFT + sy];
+      g.strokeStyle = '#ffe08a'; g.lineWidth = 3;
+      g.beginPath(); g.arc(...hold.aim, 13, 0, 7); g.moveTo(hold.aim[0] - 4, hold.aim[1]); g.lineTo(hold.aim[0] + 4, hold.aim[1]); g.moveTo(hold.aim[0], hold.aim[1] - 4); g.lineTo(hold.aim[0], hold.aim[1] + 4); g.stroke();
+      hold.trail.push({ t: now, aim: hold.aim });
+    }
+    dart(last.x, last.y - 60, 1.9);
+  } else dart(W / 2, H * 0.78, 1.9);
+  requestAnimationFrame(frame);
+}
+
+function land() {
+  const x = (flying.x - cx) / R;
+  const y = (flying.y - cy) / R;
+  const [points, name] = scoreAt(x, y);
+  darts.push({ x, y });
+  total += points;
+  navigator.vibrate?.(points ? 15 : 40);
+  log.textContent = `${name}\n${flying.note}`;
+  flying = null;
+  show();
+}
+
+canvas.addEventListener('pointerdown', (e) => {
+  if (flying || !e.isPrimary) return;
+  if (darts.length === 3) { darts = []; total = 0; show(); }
+  canvas.setPointerCapture(e.pointerId);
+  hold = { start: performance.now(), points: [{ x: e.clientX, y: e.clientY, t: performance.now() }], trail: [] };
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!hold || !e.isPrimary) return;
+  hold.points.push({ x: e.clientX, y: e.clientY, t: performance.now() });
+  if (hold.points.length > 60) hold.points.shift();
+});
+canvas.addEventListener('pointercancel', () => { hold = null; });
+canvas.addEventListener('pointerup', () => {
+  if (!hold) return;
+  const { points, trail } = hold;
+  hold = null;
+  const now = performance.now();
+  // Speed over the last 90 ms, in screen heights a second.
+  const recent = points.filter((p) => now - p.t < 90);
+  const last = points.at(-1);
+  if (recent.length < 2) { log.textContent = 'Flick upwards to throw.'; return; }
+  const span = Math.max(8, last.t - recent[0].t) / 1000;
+  const vx = (last.x - recent[0].x) / span / H;
+  const vy = (recent[0].y - last.y) / span / H;
+  if (vy < 0.5) { log.textContent = 'Too gentle: flick upwards to throw.'; return; }
+  let x, y;
+  if (mode === 'hold') {
+    // Where the sight was just before the flick began, bent by the flick.
+    const aim = (trail.filter((p) => now - p.t > 110).at(-1) || trail[0])?.aim;
+    if (!aim) return;
+    x = aim[0] + (vx / vy) * R * 0.5;
+    y = aim[1] - (Math.min(4, vy) - 2) * R * 0.09;
+  } else {
+    x = W / 2 + (last.x - W / 2) * 0.3 + (vx / vy) * H * 0.42;
+    y = cy - (Math.min(5, vy) - 2.2) * R * 0.55;
+  }
+  flying = { x, y, fromX: last.x, fromY: last.y - 60, start: now, note: `speed ${vy.toFixed(1)}, sideways ${(vx / vy).toFixed(2)}` };
+});
+
+document.getElementById('mode').addEventListener('click', () => { mode = mode === 'hold' ? 'flick' : 'hold'; darts = []; total = 0; log.textContent = ''; show(); });
+function show() {
+  document.getElementById('score').textContent = `Dart ${Math.min(3, darts.length + 1)} of 3 · ${total}`;
+  document.getElementById('mode').textContent = MODES[mode];
+}
+show();
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

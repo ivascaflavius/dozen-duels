@@ -2,7 +2,7 @@
 
 Quick two-player games for a phone: online with a friend, on one phone, or against the computer. The plan is 12 games and a match that runs across several of them. See [SPEC.md](SPEC.md).
 
-**Built so far (stage 1):** Tic-Tac-Toe and Sea Battle, one game at a time, in all three modes.
+**Built so far (stages 1 and 2):** Tic-Tac-Toe, Four in a Row, Dots and Boxes, Pig, Memory Match and Sea Battle, as single games or a Quick 5, in all three modes. People who have played online before can meet again without a code.
 
 ## Run it
 
@@ -31,6 +31,7 @@ Change `APP_VERSION` in `js/version.js` whenever messages, events or game states
 ## Where things are
 
 - `js/games/`: one folder per game, with its rules, computer player and view
-- `js/shell/`: everything the games share. `session.js` runs a game, `sync.js` and `link.js` keep two phones the same, and `network.js` is the only file that talks to [Trystero](https://github.com/dmotz/trystero)
+- `js/shell/`: everything the games share. `match.js` and `series.js` run a match of several games, `session.js` runs a game, `sync.js` and `link.js` keep two phones the same, and `network.js` is the only file that talks to [Trystero](https://github.com/dmotz/trystero)
+- `experiments/darts.html`: a throwaway test of how throwing darts should feel. Delete it once that's settled
 - `js/main.js`: menus, dialogs and startup
 - `js/text.js`: all wording

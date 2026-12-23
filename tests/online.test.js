@@ -107,7 +107,7 @@ test('the host can start another game, and the tally follows', async () => {
   const { host, guest } = await pair();
   guest.sendEntry(guest.match.log.play('guest', { type: '@quit' }));
   await settle();
-  host.startMatch(host.match.nextGame({ gameId: 'tic-tac-toe' }));
+  host.startMatch(Match.start(host.match.planAgain({ gameId: 'tic-tac-toe' })));
   await settle();
   assert.deepEqual([guest.match.gameId, guest.match.gameNumber, guest.match.tally.host], ['tic-tac-toe', 2, 1]);
   assert.notEqual(guest.match.starter, undefined);
@@ -161,4 +161,26 @@ test('a snapshot the rules could not have produced is refused', async () => {
   assert.ok(Match.fromSnapshot(snapshot));
   assert.equal(Match.fromSnapshot({ ...snapshot, initial: { ...snapshot.initial, winner: 'guest' } }), null);
   assert.equal(Match.fromSnapshot({ ...snapshot, entries: [{ seat: 'host', n: 1, after: 0, event: { type: 'shoot', seat: 'host', cell: 1 } }] }), null);
+});
+
+test('the first meeting gives both phones the same pair key', async () => {
+  const room = new FakeRoom();
+  const kept = {};
+  const host = await openLink(room, 'host', 'Ana');
+  const guest = await openLink(room, 'guest', 'Bo');
+  Object.assign(host.handlers, { pairKeyFor: () => 'k'.repeat(32), onFriend: (f) => { kept.host = f; } });
+  guest.handlers.onFriend = (f) => { kept.guest = f; };
+  await settle();
+  assert.deepEqual(kept, { host: { id: 'Bo', name: 'Bo', pairKey: 'k'.repeat(32) }, guest: { id: 'Ana', name: 'Ana', pairKey: 'k'.repeat(32) } });
+});
+
+test('a pair room only ever accepts the friend it is for', async () => {
+  const room = new FakeRoom();
+  const host = await openLink(room, 'host', 'Ana', { opponentId: 'Bo' });
+  const stranger = await openLink(room, 'guest', 'Cy', { opponentId: 'Ana' });
+  await settle();
+  assert.deepEqual([host.status, stranger.status], ['waiting', 'full']);
+  const friend = await openLink(room, 'guest', 'Bo', { opponentId: 'Ana' });
+  await settle();
+  assert.deepEqual([host.status, friend.status], ['connected', 'connected']);
 });

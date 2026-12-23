@@ -5,7 +5,10 @@
 import { T } from './text.js';
 import { APP_VERSION } from './version.js';
 import { h, piece } from './shell/dom.js';
-import { GAMES, loadGame, isGame } from './games/index.js';
+import { gameIcon } from './shell/icons.js';
+import { playSound } from './shell/audio.js';
+import { getFriends, findFriend, rememberFriend, forgetFriend, pairKeyFor, pairRoom, pairRole } from './shell/friends.js';
+import { GAMES, loadGame, isGame, isListed } from './games/index.js';
 import { Match } from './shell/match.js';
 import { Session } from './shell/session.js';
 import { Link } from './shell/link.js';
@@ -19,22 +22,25 @@ import * as Diagnostics from './shell/diagnostics.js';
 
 const app = document.getElementById('app');
 const overlay = document.getElementById('overlay');
-const JOIN_LIMIT_MS = 30000;
+const JOIN_LIMIT_MS = 45000;
+// The guest does most of the retrying, so the two rarely restart together.
+const RETRY_MS = { host: 60000, guest: 16000 };
 const RETURN_SECONDS = 45;
 const RESULT_DELAY_MS = 1600;
 const REJOIN_WITHIN_MS = 5 * 60 * 1000; // reopened this soon: go straight back in
 
-let screen = 'menu'; // menu | setup | join | waiting | connecting | game
+let screen = 'menu'; // menu | setup | join | waiting | connecting | meeting | game
 let setupMode = 'computer'; // computer | local | host
 let dialogs = []; // opened by the player, on top of anything the match shows
 let joinCode = '';
 let session = null;
-let online = null; // { role, code, game, options, transport, link, ... }
+let online = null; // { role, code, friendId, format, game, options, transport, link, ... }
 let gameView = null; // { key, view }
 let resultFor = null; // the game whose result may be shown
 let lostAt = null;
 let keepWaiting = false;
 let askedRematch = false;
+let heard = null; // { key, count, canAct }: which events have already been heard
 
 // ---------------------------------------------------------------- small pieces
 const button = (label, onclick, className = '') => h('button', { class: `btn ${className}`, type: 'button', onclick }, label);
@@ -46,13 +52,24 @@ function choices(label, options, current, onPick) {
     }, name))));
 }
 
+const gameTiles = (current, onPick) => h('div', { class: 'tiles small-tiles' }, GAMES.map(({ id, type }) => h('button', {
+  class: `tile type-${type}${current === id ? ' on' : ''}`, type: 'button', 'aria-pressed': String(current === id), onclick: () => onPick(id),
+}, gameIcon(id), h('b', {}, T.games[id].name))));
+
 function nameField(label, key, placeholder) {
   return h('label', { class: 'field' }, h('span', { class: 'field-label' }, label),
     h('input', { type: 'text', maxlength: NAME_LENGTH, value: getSettings()[key], placeholder, autocomplete: 'off', enterkeyhint: 'done',
       oninput: (e) => changeSettings({ [key]: e.target.value }) }));
 }
 
-const chosenOptions = () => (getSettings().game === 'tic-tac-toe' ? { mode: getSettings().mode } : {});
+// What's picked on the setup screen: { format, game, options }.
+function chosenMatch() {
+  const { format, game, mode } = getSettings();
+  if (format !== 'single') return { format: 'quick5', game: 'choose', options: {} };
+  const id = isListed(game) ? game : GAMES[0].id;
+  return { format, game: id, options: optionsFor(id, mode) };
+}
+const optionsFor = (gameId, mode = getSettings().mode) => (gameId === 'tic-tac-toe' ? { mode } : {});
 // Online, your own side is always "You", as it is against the computer.
 const shownNames = () => (online ? { ...session.match.names, [session.link.seat]: T.you } : session.match.names);
 const nameOf = (seat) => shownNames()[seat];
@@ -74,13 +91,14 @@ function closeDialog() {
 
 // ---------------------------------------------------------------- local matches
 async function startLocal(mode) {
-  const { game, level } = getSettings();
+  const { level } = getSettings();
+  const { format, game, options } = chosenMatch();
   await loadGame(game);
   const names = mode === 'computer'
     ? { host: T.you, guest: T.computer }
     : { host: cleanName(getSettings().name), guest: cleanName(getSettings().rivalName, T.setup.rivalDefault) };
   if (names.host === names.guest) names.guest = T.setup.rivalDefault;
-  play(Match.create({ mode, gameId: game, level: mode === 'computer' ? level : null, options: chosenOptions(), names }));
+  play(Match.create({ mode, format, gameId: game, level: mode === 'computer' ? level : null, options, names }));
 }
 
 async function continueLocal() {
@@ -99,23 +117,45 @@ function startSession(setup) {
   dialogs = [];
   resultFor = null;
   askedRematch = false;
+  heard = null;
   screen = 'game';
   if (document.hidden) session.setPaused(true);
   else session.update();
 }
 
 function saveMatch(match) {
-  const over = !!match.log.outcome();
+  const over = !!match.finished();
   if (!online) saveSlot('local', over ? null : { match: match.toSnapshot() });
   else saveOnline(match, over);
 }
 
+const keyOf = (match) => `${match.id}:${match.gameNumber}`;
+
+// Whatever just happened, from either side, makes its sound once.
+function makeSounds(key) {
+  const { match } = session;
+  const { entries } = match.log;
+  const canAct = session.canAct();
+  const sameStep = heard?.key === key;
+  const event = entries.at(-1)?.event;
+  if (sameStep && entries.length > heard.count && !event.type.startsWith('@')) playSound(match.rules.soundFor(match.state, event));
+  if (online && heard && canAct && !heard.canAct && !session.paused) playSound('turn');
+  heard = { key, count: entries.length, canAct };
+}
+
+function resultSound() {
+  const { winner } = session.match.finished() || session.outcome;
+  playSound(winner === 'draw' ? 'draw' : session.mode === 'local' || winner === session.viewer ? 'win' : 'lose');
+}
+
 function onSessionChange() {
-  const key = `${session.match.id}:${session.match.gameNumber}`;
-  if (session.outcome && resultFor !== key) {
+  const key = keyOf(session.match);
+  makeSounds(key);
+  if (resultFor && resultFor !== key) { resultFor = null; askedRematch = false; }
+  if (session.outcome && (session.match.kind === 'game' || session.match.finished()) && resultFor !== key) {
     const current = session;
     // Leave the finished board on screen for a moment first.
-    setTimeout(() => { if (session === current) { resultFor = key; render(); } }, RESULT_DELAY_MS);
+    setTimeout(() => { if (session === current && keyOf(session.match) === key && resultFor !== key) { resultFor = key; resultSound(); render(); } }, RESULT_DELAY_MS);
   }
   render();
 }
@@ -129,48 +169,62 @@ function endSession() {
 
 // ---------------------------------------------------------------- online matches
 function saveOnline(match, over = false) {
-  const { role, code, game, options, link } = online;
-  saveSlot('online', { role, code, game, options, opponentId: link?.opponentId || null, over, match: match ? match.toSnapshot() : null });
+  const { role, code, friendId, format, game, options, link } = online;
+  saveSlot('online', { role, code, friendId, format, game, options, opponentId: link?.opponentId || null, over, match: match ? match.toSnapshot() : null });
 }
 
 function hostGame() {
-  connect({ role: 'host', code: newRoomCode(), game: getSettings().game, options: chosenOptions() });
+  connect({ role: 'host', code: newRoomCode(), ...chosenMatch() });
 }
 
 function joinGame() {
   if (joinCode.length === CODE_LENGTH) connect({ role: 'guest', code: joinCode });
 }
 
+// Two people who have played before: no code, always a Quick 5.
+function meetFriend(friend) {
+  connect({ role: pairRole(myself().id, friend.id), friendId: friend.id, opponentId: friend.id, format: 'quick5', game: 'choose' });
+}
+
 // Also used to get back into a match, in which case `match` and `opponentId`
 // are already known.
-async function connect({ role, code, game = null, options = {}, opponentId = null, match = null }) {
-  const attempt = { role, code, game, options, opponentId };
+async function connect({ role, code = null, friendId = null, format = 'single', game = null, options = {}, opponentId = null, match = null }) {
+  const attempt = { role, code, friendId, format, game, options, opponentId };
   online = attempt;
   lostAt = null;
   keepWaiting = false;
-  screen = role === 'host' && !match ? 'waiting' : 'connecting';
+  screen = match ? 'connecting' : friendId ? 'meeting' : role === 'host' ? 'waiting' : 'connecting';
   dialogs = [];
   Diagnostics.startAttempt(role);
   render();
   try {
     if (game) await loadGame(game); // ready before anyone joins
-    attempt.transport = await openRoom(code);
+    attempt.transport = await openRoom(friendId ? pairRoom(findFriend(friendId).pairKey) : code, {
+      retryMs: RETRY_MS[role],
+      onNote: (text) => { Diagnostics.note(text); if (online === attempt && screen === 'meeting') render(); },
+    });
   } catch (err) {
-    if (online === attempt) connectionFailed('offline');
+    if (online !== attempt) return;
+    const kind = err?.name; // such as TypeError when the download fails
+    Diagnostics.note(`couldn't open the room: ${kind}`);
+    connectionFailed('offline');
     return;
   }
   if (online !== attempt) { attempt.transport.leave(); return; } // cancelled meanwhile
   Diagnostics.note('room opened');
   attempt.link = new Link({ role, transport: attempt.transport, me: myself(), opponentId, match }, {
-    createMatch: (guest) => Match.create({ mode: 'online', gameId: game, options, names: { host: myself().name, guest } }),
+    createMatch: (guest) => Match.create({ mode: 'online', format, gameId: game, options, names: { host: myself().name, guest } }),
     onChange: () => { if (online === attempt) onLinkChange(); },
     onNote: Diagnostics.note,
+    onNext: (step) => { if (session && step === session.match.gameNumber && session.match.kind === 'game') session.advance(); },
+    pairKeyFor,
+    onFriend: rememberFriend,
   });
   attempt.watch = setInterval(watchConnection, 1000);
   if (match) startSession({ match, link: attempt.link, timerOn: true });
   else {
-    if (role === 'host') saveOnline(null);
-    else attempt.giveUp = setTimeout(() => connectionFailed(attempt.transport.serversOpen() ? 'no-peer' : 'no-servers'), JOIN_LIMIT_MS);
+    if (role === 'host' && !friendId) saveOnline(null);
+    if (role === 'guest' && !friendId) attempt.giveUp = setTimeout(() => connectionFailed(attempt.transport.wasBlocked() ? 'blocked' : attempt.transport.serversOpen() ? 'no-peer' : 'no-servers'), JOIN_LIMIT_MS);
     render();
   }
 }
@@ -200,17 +254,15 @@ function onLinkChange() {
     return;
   }
   if (link.match && !session) startSession({ link, timerOn: true });
-  else if (session) {
-    if (!link.match.log.outcome()) { resultFor = null; askedRematch = false; }
-    session.update();
-  } else render();
+  else if (session) session.update();
+  else render();
 }
 
 function connectionFailed(reason) {
   Diagnostics.failed(reason);
-  const { role } = online;
+  const { role, friendId } = online;
   leaveRoom();
-  screen = role === 'host' ? 'menu' : 'join';
+  screen = role === 'host' || friendId ? 'menu' : 'join';
   openDialog('failed', { reason });
 }
 
@@ -227,7 +279,7 @@ function leaveRoom({ quit = false } = {}) {
 
 async function rejoin() {
   const saved = loadSlot('online');
-  if (!saved || saved.over || !['host', 'guest'].includes(saved.role) || cleanCode(saved.code).length !== CODE_LENGTH) { saveSlot('online', null); render(); return; }
+  if (!saved || saved.over || !['host', 'guest'].includes(saved.role) || !(saved.friendId ? findFriend(saved.friendId) : cleanCode(saved.code).length === CODE_LENGTH)) { saveSlot('online', null); render(); return; }
   let match = null;
   if (saved.match) {
     await loadGame(saved.match.gameId);
@@ -239,7 +291,7 @@ async function rejoin() {
 
 // ---------------------------------------------------------------- leaving
 function leaveMatch() {
-  const over = !!session?.outcome;
+  const over = !!session?.match.finished();
   if (online) {
     if (session && !over) session.giveUp('@quit');
     endSession();
@@ -254,15 +306,13 @@ function askToLeave() {
 }
 
 function pause() {
-  if (session && !session.outcome) session.setPaused(true);
+  if (session && !session.match.finished()) session.setPaused(true);
 }
 
-async function nextGame(gameId) {
-  const current = session;
-  await loadGame(gameId);
-  if (session !== current || !resultFor) return; // left, or pressed twice
-  resultFor = null;
-  session.nextGame({ gameId, options: gameId === 'tic-tac-toe' ? { mode: getSettings().mode } : {} });
+// Another single game with the same person.
+function playAnother(gameId) {
+  dialogs = [];
+  session.playAgain({ gameId, options: optionsFor(gameId) });
 }
 
 // ---------------------------------------------------------------- menu screens
@@ -275,7 +325,8 @@ const SCREENS = {
       h('nav', { class: 'stack' },
         rejoinable && !rejoinable.over && button(T.menu.continueOnline, rejoin, 'primary'),
         local && button(T.menu.continue, continueLocal, rejoinable ? '' : 'primary'),
-        button(T.menu.host, () => { setupMode = 'host'; go('setup'); }, local || rejoinable ? '' : 'primary'),
+        getFriends().slice(0, 2).map((friend, i) => button(T.menu.playWith(friend.name), () => meetFriend(friend), local || rejoinable || i ? '' : 'primary')),
+        button(T.menu.host, () => { setupMode = 'host'; go('setup'); }, local || rejoinable || getFriends().length ? '' : 'primary'),
         button(T.menu.join, () => go('join')),
         button(T.menu.local, () => { setupMode = 'local'; go('setup'); }),
         button(T.menu.computer, () => { setupMode = 'computer'; go('setup'); }),
@@ -287,12 +338,12 @@ const SCREENS = {
     const change = (changes) => { changeSettings(changes); render(); };
     return h('div', { class: 'page' },
       h('h2', {}, T.setup[setupMode]),
-      h('div', { class: 'field' }, h('span', { class: 'field-label' }, T.setup.game),
-        h('div', { class: 'tiles' }, GAMES.map(({ id, type }) => h('button', {
-          class: `tile type-${type}${s.game === id ? ' on' : ''}`, type: 'button', 'aria-pressed': String(s.game === id), onclick: () => change({ game: id }),
-        }, h('b', {}, T.games[id].name), h('small', {}, T.games[id].how))))),
-      s.game === 'tic-tac-toe' && choices(T.setup.style, T.setup.modes, s.mode, (mode) => change({ mode })),
-      s.game === 'tic-tac-toe' && h('p', { class: 'note' }, T.setup.modeHints[s.mode]),
+      choices(T.setup.format, T.setup.formats, s.format, (format) => change({ format })),
+      s.format !== 'single' && h('p', { class: 'note' }, T.setup.quick5Hint),
+      s.format === 'single' && h('div', { class: 'field' }, h('span', { class: 'field-label' }, T.setup.game), gameTiles(s.game, (game) => change({ game }))),
+      s.format === 'single' && h('p', { class: 'note' }, T.games[s.game].how),
+      s.format === 'single' && s.game === 'tic-tac-toe' && choices(T.setup.style, T.setup.modes, s.mode, (mode) => change({ mode })),
+      s.format === 'single' && s.game === 'tic-tac-toe' && h('p', { class: 'note' }, T.setup.modeHints[s.mode]),
       setupMode === 'computer' && choices(T.setup.level, T.setup.levels, s.level, (level) => change({ level })),
       setupMode !== 'computer' && nameField(T.setup.yourName, 'name', 'Player'),
       setupMode === 'local' && nameField(T.setup.rivalName, 'rivalName', T.setup.rivalDefault),
@@ -328,6 +379,13 @@ const SCREENS = {
       h('div', { class: 'stack end' }, button(T.online.details, () => openDialog('details')), button(T.cancel, cancelRoom, 'quiet')));
   },
 
+  meeting() {
+    const { name } = findFriend(online.friendId);
+    return h('div', { class: 'page center' },
+      h('h2', {}, T.online.meeting(name)), h('div', { class: 'spinner' }), h('p', { class: 'note' }, T.online.meetingHint(name)), online.transport?.wasBlocked() && h('p', {}, T.online.failures.blocked),
+      h('div', { class: 'stack end' }, button(T.online.useCode, () => { leaveRoom(); setupMode = 'host'; go('setup'); }), button(T.online.details, () => openDialog('details')), button(T.cancel, cancelRoom, 'quiet')));
+  },
+
   connecting() {
     return h('div', { class: 'page center' },
       h('h2', {}, T.online.connecting), h('div', { class: 'spinner' }), h('p', { class: 'note' }, T.online.connectingHint),
@@ -351,6 +409,9 @@ function drawTimer(time) {
 
 function turnText() {
   const active = session.match.log.activeSeats();
+  const { kind, starter } = session.match;
+  if (kind === 'choose') return nameOf(starter) === T.you ? T.series.youChoose : T.series.chooses(nameOf(starter));
+  if (kind === 'starter' || kind === 'decider') return T.series[kind];
   if (session.outcome) return T.game.over;
   if (session.mode !== 'local') {
     if (active.length === 2) return T.game.bothTurn;
@@ -360,40 +421,104 @@ function turnText() {
   return T.game.turnOf(nameOf(session.cover || (active.includes(session.viewer) ? session.viewer : active[0])));
 }
 
-const frame = { status: h('p', { class: 'status', 'aria-live': 'polite' }), head: h('header', { class: 'players' }), stage: h('div', { class: 'stage' }) };
-const gamePage = h('div', { class: 'game' }, frame.head, timerBar, frame.status, frame.stage);
+// Under the names: the rule of a game that has just begun, then where the
+// series stands.
+function strip() {
+  const { match } = session;
+  if (match.kind === 'game' && match.log.entries.length < 2 && !session.outcome) return [T.games[match.gameId].how];
+  if (!match.isSeries) return [];
+  const results = match.results();
+  const now = Math.min(results.length, match.games - 1);
+  return [
+    h('span', { class: 'dots-row', 'aria-hidden': 'true' }, Array.from({ length: match.games }, (_, i) => h('i', {
+      class: `${results[i]?.winner || 'todo'}${i === now && !results[i] ? ' now' : ''}${i === match.games - 1 ? ' final' : ''}`,
+    }))),
+    h('span', {}, T.series.gameOf(Math.min(match.round, match.games), match.games)), match.isFinal && h('b', {}, T.series.double),
+  ].filter(Boolean);
+}
+
+const frame = { strip: h('p', { class: 'strip' }), status: h('p', { class: 'status', 'aria-live': 'polite' }), head: h('header', { class: 'players' }), stage: h('div', { class: 'stage' }) };
+const gamePage = h('div', { class: 'game' }, frame.head, timerBar, frame.strip, frame.status, frame.stage);
 
 function drawGame() {
-  const { match, outcome } = session;
+  const { match } = session;
   const active = match.log.activeSeats();
   const score = match.score();
   const plate = (seat) => h('div', { class: `plate ${seat}${active.includes(seat) ? ' active' : ''}` },
     piece(seat), h('span', { class: 'plate-name' }, nameOf(seat)), h('b', { 'aria-label': `${score[seat]} ${T.game.wins}` }, String(score[seat])));
-  frame.head.replaceChildren(plate('host'), h('button', { class: 'pause', type: 'button', 'aria-label': T.game.pause, disabled: !!outcome, onclick: pause }, h('i'), h('i')), plate('guest'));
+  frame.head.replaceChildren(plate('host'), h('button', { class: 'pause', type: 'button', 'aria-label': T.game.pause, disabled: !!match.finished(), onclick: pause }, h('i'), h('i')), plate('guest'));
   frame.status.textContent = turnText();
+  frame.strip.replaceChildren(...strip());
 
   // Nothing of the last player's view may stay behind the cover.
   const view = session.view();
   const key = view && `${match.id}:${match.gameNumber}:${match.rules.hasSecrets ? session.viewer : ''}`;
   if (gameView && gameView.key !== key) { gameView.view.destroy(); gameView = null; }
   if (!view) return;
-  gameView ||= { key, view: match.rules.mount(frame.stage, { onMove: (move) => session?.act(move), playSound() {}, settings: getSettings() }) };
-  gameView.view.update(view, { canAct: session.canAct(), names: shownNames() });
+  gameView ||= { key, view: match.rules.mount(frame.stage, { onMove: (move) => session?.act(move), playSound, settings: getSettings() }) };
+  gameView.view.update(view, { canAct: session.canAct(), names: shownNames(), history: match.history });
 }
 
 // ---------------------------------------------------------------- dialogs
 // The one the match itself calls for, if any.
 function matchDialog() {
   if (screen !== 'game' || !session) return null;
-  if (session.outcome) return resultFor ? 'result' : null;
+  if (session.match.finished()) return resultFor ? 'result' : null;
   if (session.paused) return 'pause';
   if (!session.connected || session.link?.opponentPaused) return 'waiting';
-  return session.cover ? 'cover' : null;
+  if (session.cover) return 'cover';
+  return session.outcome && resultFor && session.match.kind === 'game' ? 'result' : null;
+}
+
+const titleFor = (winner, [you, them, named]) => (session.mode === 'local' ? named(nameOf(winner)) : winner === session.viewer ? you : them);
+const forfeitLine = (forfeit) => forfeit && h('p', {}, T.result.forfeit[forfeit.reason](nameOf(forfeit.seat)));
+const scoreLine = ({ host, guest }) => h('p', { class: 'tally' }, `${nameOf('host')} ${host} – ${guest} ${nameOf('guest')}`);
+
+// Between the games of a series.
+function gameResult(match) {
+  const { outcome } = session;
+  const won = match.pointsJustWon();
+  const chooser = nameOf(match.nextChooser);
+  return [
+    outcome.winner !== 'draw' && piece(outcome.winner),
+    h('h2', {}, outcome.winner === 'draw' ? T.result.draw : titleFor(outcome.winner, [T.result.youWin, T.result.youLose, T.result.wins])),
+    forfeitLine(outcome.forfeit),
+    h('p', { class: 'points' }, outcome.winner === 'draw' ? T.series.each(won.host) : `${nameOf(outcome.winner)}: ${T.series.points(won[outcome.winner])}`),
+    scoreLine(match.score()),
+    h('p', { class: 'note' }, match.needsDecider ? T.series.level : chooser === T.you ? T.series.nextYou : T.series.next(chooser)),
+    button(T.series.continue, () => session.advance(), 'primary'),
+    button(T.pause.leave, askToLeave, 'quiet'),
+  ];
+}
+
+function finalResult(match, link, end) {
+  const { outcome } = session;
+  const totals = match.totals();
+  const opponent = link && nameOf(link.seat === 'host' ? 'guest' : 'host');
+  const gone = link && link.status !== 'connected';
+  const titles = match.isSeries ? [T.series.winYou, T.series.loseYou, T.series.win] : [T.result.youWin, T.result.youLose, T.result.wins];
+  return [
+    end.winner !== 'draw' && piece(end.winner),
+    h('h2', {}, end.winner === 'draw' ? T.result.draw : titleFor(end.winner, titles)),
+    forfeitLine(end.forfeit),
+    end.decider && h('p', {}, T.series.byDecider),
+    !match.isSeries && !end.forfeit && outcome.detail && h('p', {}, `${T.result.detail[match.gameId]}: ${outcome.detail}`),
+    scoreLine(match.score()),
+    match.isSeries && h('ol', { class: 'summary' }, match.results().map(({ gameId, winner }) => h('li', {}, gameIcon(gameId), h('span', {}, T.games[gameId].name), h('b', {}, winner === 'draw' ? T.series.drawn : nameOf(winner))))),
+    match.isSeries && totals.host + totals.guest > 1 && h('p', { class: 'note' }, T.series.matches(nameOf('host'), totals.host, totals.guest, nameOf('guest'))),
+    totals.draw > 0 && h('p', { class: 'note' }, T.game.draws(totals.draw)),
+    gone && h('p', { class: 'note' }, T.result.left(opponent)),
+    !gone && link?.opponentWantsRematch && h('p', { class: 'note' }, T.result.wantsRematch(opponent)),
+    !gone && session.leads && button(T.result.rematch, () => session.playAgain(), 'primary'),
+    !gone && session.leads && !match.isSeries && button(T.result.another, () => openDialog('pick')),
+    !gone && !session.leads && (askedRematch ? h('p', { class: 'note' }, T.result.asked) : button(T.result.askRematch, () => { askedRematch = true; link.requestRematch(); render(); }, 'primary')),
+    button(T.result.menu, leaveMatch, 'quiet'),
+  ];
 }
 
 const DIALOGS = {
-  pause: () => [h('h2', {}, T.pause.title), h('p', {}, T.games[session.match.gameId].how), online && h('p', { class: 'note' }, T.pause.online),
-    button(T.pause.resume, () => session.setPaused(false), 'primary'), button(T.menu.settings, () => openDialog('settings')),
+  pause: () => [h('h2', {}, T.pause.title), T.games[session.match.gameId] && h('p', {}, T.games[session.match.gameId].how), online && h('p', { class: 'note' }, T.pause.online),
+    button(T.pause.resume, () => session.setPaused(false), 'primary'), button(getSettings().muted ? T.settings.unmute : T.settings.mute, () => { changeSettings({ muted: !getSettings().muted }); render(); }), button(T.menu.settings, () => openDialog('settings')),
     button(T.pause.leave, askToLeave, 'quiet')],
 
   confirm: ({ message, yes, no, onYes }) => [h('p', { class: 'big' }, message), button(no, closeDialog, 'primary'), button(yes, onYes, 'quiet')],
@@ -413,27 +538,12 @@ const DIALOGS = {
   },
 
   result() {
-    const { outcome, match, link, viewer } = session;
-    const personal = session.mode !== 'local';
-    const title = outcome.winner === 'draw' ? T.result.draw
-      : personal ? (outcome.winner === viewer ? T.result.youWin : T.result.youLose) : T.result.wins(nameOf(outcome.winner));
-    const score = match.score();
-    const opponent = link && nameOf(link.seat === 'host' ? 'guest' : 'host');
-    const gone = link && link.status !== 'connected';
-    const canStart = !link || link.seat === 'host';
-    return [
-      outcome.winner !== 'draw' && piece(outcome.winner),
-      h('h2', {}, title),
-      outcome.forfeit ? h('p', {}, T.result.forfeit[outcome.forfeit.reason](nameOf(outcome.forfeit.seat))) : outcome.detail && h('p', {}, T.result.rounds(outcome.detail)),
-      h('p', { class: 'tally' }, `${nameOf('host')} ${score.host} – ${score.guest} ${nameOf('guest')}`, score.draw > 0 && h('small', {}, T.game.draws(score.draw))),
-      gone && h('p', { class: 'note' }, T.result.left(opponent)),
-      !gone && link?.opponentWantsRematch && h('p', { class: 'note' }, T.result.wantsRematch(opponent)),
-      !gone && canStart && button(T.result.rematch, () => { resultFor = null; session.nextGame(); }, 'primary'),
-      !gone && canStart && GAMES.filter(({ id }) => id !== match.gameId).map(({ id }) => button(T.result.other(T.games[id].name), () => nextGame(id))),
-      !gone && !canStart && (askedRematch ? h('p', { class: 'note' }, T.result.asked) : button(T.result.askRematch, () => { askedRematch = true; link.requestRematch(); render(); }, 'primary')),
-      button(T.result.menu, leaveMatch, 'quiet'),
-    ];
+    const { match, link } = session;
+    const end = match.finished();
+    return match.isSeries && !end ? gameResult(match, link) : finalResult(match, link, end);
   },
+
+  pick: () => [h('h2', {}, T.result.pickGame), gameTiles(session.match.gameId, playAnother), button(T.cancel, closeDialog, 'quiet')],
 
   failed: ({ reason }) => [h('h2', {}, T.online.failedTitle), h('p', {}, T.online.failures[reason] || T.online[reason]),
     button(T.close, closeDialog, 'primary'), button(T.online.details, () => openDialog('details'))],
@@ -441,11 +551,15 @@ const DIALOGS = {
   settings() {
     const s = getSettings();
     return [h('h2', {}, T.settings.title), nameField(T.setup.yourName, 'name', 'Player'),
+      h('label', { class: 'field' }, h('span', { class: 'field-label' }, T.settings.volume),
+        h('input', { type: 'range', min: 0, max: 100, step: 5, value: s.muted ? 0 : s.volume, onchange: (e) => { changeSettings({ volume: Number(e.target.value), muted: e.target.value === '0' }); playSound('place'); } })),
       choices(T.settings.theme, T.settings.themes, s.theme, (theme) => { changeSettings({ theme }); applyTheme(); render(); }),
       h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: s.timer, onchange: (e) => {
         changeSettings({ timer: e.target.checked });
         if (session && !online) { session.timerOn = e.target.checked; session.update(); }
       } }), h('span', {}, T.settings.timer, h('small', {}, T.settings.timerHint))),
+      !session && getFriends().length > 0 && h('div', { class: 'field' }, h('span', { class: 'field-label' }, T.settings.friends),
+        getFriends().map(({ id, name }) => h('div', { class: 'friend' }, h('span', {}, name), h('button', { class: 'btn', type: 'button', 'aria-label': T.settings.removeLabel(name), onclick: () => { forgetFriend(id); render(); } }, T.settings.remove)))),
       button(T.online.details, () => openDialog('details')),
       h('p', { class: 'note' }, T.settings.about), h('p', { class: 'note' }, T.settings.version(APP_VERSION)),
       button(T.close, closeDialog, 'primary')];
@@ -527,6 +641,7 @@ function boot() {
   applyTheme();
   preventAccidents();
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  document.addEventListener('click', (e) => { if (e.target.closest('.btn, .choice, .pause, .small-tiles .tile')) playSound('tap'); });
   window.addEventListener('hashchange', openJoinLink);
   if (openJoinLink()) return;
   render();

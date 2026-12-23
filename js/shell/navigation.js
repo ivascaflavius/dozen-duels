@@ -10,7 +10,7 @@ export function backAction({ screen, dialog }) {
   if (dialog === 'result') return 'leave-result';
   if (dialog) return 'close-dialog';
   if (screen === 'game') return 'pause';
-  if (screen === 'waiting' || screen === 'connecting') return 'cancel-room';
+  if (['waiting', 'connecting', 'meeting'].includes(screen)) return 'cancel-room';
   return screen === 'menu' ? 'exit' : 'menu';
 }
 

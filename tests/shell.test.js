@@ -7,6 +7,7 @@ import { loadGame } from '../js/games/index.js';
 import { backAction, createNavigation } from '../js/shell/navigation.js';
 import * as Diagnostics from '../js/shell/diagnostics.js';
 import { describeLink, cleanCode, newRoomCode } from '../js/shell/network.js';
+import { pairRole } from '../js/shell/friends.js';
 import { qrGrid } from '../js/shell/qr.js';
 
 await loadGame('tic-tac-toe');
@@ -68,11 +69,11 @@ test('the turn timer plays for you, and holds while paused', (t) => {
   s.close();
 });
 
-test('a rematch swaps who starts and keeps the tally', () => {
+test('a rematch swaps who starts and keeps the tally', async () => {
   const s = session('local', 'tic-tac-toe');
   const { starter } = s.match;
   s.giveUp('@quit');
-  s.nextGame();
+  await s.playAgain();
   assert.notEqual(s.match.starter, starter);
   assert.equal(s.match.tally.host + s.match.tally.guest, 1);
   s.close();
@@ -143,6 +144,10 @@ test('storage and room names never clash with Ladders & Fangs', () => {
   for (const file of files) {
     const source = readFileSync(`js/${file}`, 'utf8');
     assert.doesNotMatch(source, /['"`]laddersAndFangs|['"`]ladders-and-fangs/);
-    if (!file.endsWith('save.js')) assert.doesNotMatch(source, /localStorage/, `${file} should use save.js`);
+    if (!file.endsWith('shell/save.js')) assert.doesNotMatch(source, /localStorage/, `${file} should use save.js`);
   }
+});
+
+test('two friends always agree on who hosts', () => {
+  assert.deepEqual([pairRole('a', 'b'), pairRole('b', 'a')], ['host', 'guest']);
 });

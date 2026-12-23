@@ -115,3 +115,4 @@ export function viewFor(s, seat) {
 export const decisionSeconds = (s) => (s.phase === 'place' ? 60 : 30);
 
 export const timeoutMove = (s, seat, random) => pickOne(legalMoves(s, seat, random), random);
+export const soundFor = (s, event) => (event.type === 'place' ? 'place' : s.last.sunk ? 'sunk' : s.last.hit ? 'hit' : 'splash');

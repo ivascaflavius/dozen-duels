@@ -36,11 +36,10 @@ export class FakeRoom {
 }
 
 export async function openLink(room, role, id, extra = {}) {
-  await loadGame('tic-tac-toe');
-  await loadGame('sea-battle');
+  for (const id of ['tic-tac-toe', 'sea-battle', 'choose', 'throw']) await loadGame(id);
   const transport = room.join();
   const link = new Link({ role, transport, me: { id, name: id }, ...extra }, {
-    createMatch: (guest) => Match.create({ mode: 'online', gameId: extra.game || 'sea-battle', names: { host: id, guest }, random: seededRandom('match') }),
+    createMatch: (guest) => Match.create({ mode: 'online', format: extra.format || 'single', gameId: extra.game || 'sea-battle', names: { host: id, guest }, random: seededRandom('match') }),
     onChange() {},
   });
   clearInterval(link.greeter);
