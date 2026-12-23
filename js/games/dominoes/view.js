@@ -20,7 +20,7 @@ export function mount(root, { onMove }) {
   const theirs = h('div', { class: 'their-tiles' });
   const table = h('div', { class: 'domino-table felt' });
   const hint = h('p', { class: 'hint', 'aria-live': 'polite' });
-  const hand = h('div', { class: 'domino-hand' });
+  const hand = h('div', { class: 'domino-hand inset' });
   const draw = h('button', { class: 'btn primary', type: 'button', onclick: () => onMove({ type: 'draw' }) });
   root.append(h('div', { class: 'dominoes' }, theirs, table, hint, hand, draw));
 
@@ -83,7 +83,7 @@ export function mount(root, { onMove }) {
       h('span', { class: `backs${view.theirs ? ' shown' : ''}`, 'aria-hidden': String(!view.theirs) }, view.theirs ? view.theirs.map(upright) : Array.from({ length: view.counts[rival] }, () => h('i'))),
     );
     drawTable();
-    hand.className = `domino-hand${view.hand.length > 16 ? ' tiny' : view.hand.length > 7 ? ' many' : ''}`;
+    hand.className = `domino-hand inset${view.hand.length > 16 ? ' tiny' : view.hand.length > 7 ? ' many' : ''}`;
     hand.replaceChildren(...view.hand.map((tile) => h('button', {
       class: `domino${tile === chosen ? ' chosen' : ''}${options(tile).length ? ' fits' : ''}`, type: 'button', disabled: !options(tile).length, 'data-tile': tile,
       'aria-label': text.tile(...TILES[tile]), 'aria-pressed': String(tile === chosen), onclick: () => pick(tile),

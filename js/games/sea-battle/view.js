@@ -237,7 +237,7 @@ function shooting(area, onMove) {
   const theirs = sea('theirs', (cell) => (latest.view.mode === 'salvo' ? mark(cell) : onMove({ type: 'shoot', cell })));
   const mine = sea('mine small');
   const hint = h('p', { class: 'hint', 'aria-live': 'polite' });
-  const afloat = h('div', { class: 'afloat' });
+  const afloat = h('div', { class: 'afloat inset' });
   const myPegs = pegRow('');
   const theirPegs = pegRow('small');
   const tally = h('div', { class: 'tally', 'aria-live': 'polite' });
@@ -294,7 +294,14 @@ function shooting(area, onMove) {
     theirs.draw(view.theirs, { playable: info.canAct, last: last?.seat === seat ? cells : [], marked });
     mine.draw(view.mine, { last: last && last.seat !== seat ? cells : [] });
     theirs.grid.classList.toggle('firing', timer !== null);
-    afloat.replaceChildren(...view.theirs.afloat.map((n) => h('span', { class: 'mini', role: 'img', 'aria-label': text.ship(n) }, boat(n))), ...(view.theirs.afloat.length ? [] : [h('span', { class: 'label' }, text.noneLeft)]));
+    // The whole fleet, with a dark shape where a ship has gone down.
+    const left = [...view.theirs.afloat];
+    afloat.replaceChildren(...FLEET.map((n) => {
+      const at = left.indexOf(n);
+      if (at < 0) return h('span', { class: 'mini gone', 'aria-hidden': 'true' }, boat(n));
+      left.splice(at, 1);
+      return h('span', { class: 'mini', role: 'img', 'aria-label': text.ship(n) }, boat(n));
+    }));
     hint.textContent = message(view);
   }
 

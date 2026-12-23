@@ -284,9 +284,13 @@ input[type='text'] {
 .styles small { font-weight: 600; }
 
 /* Sea Battle */
+/* A shallow wooden box for what waits beside a board. Darker and flatter than
+   the board, and it never glows, so the board stays the thing to look at. */
+.inset { border: 6px solid transparent; border-radius: 14px; background: linear-gradient(rgb(50 22 4 / .36), rgb(50 22 4 / .26)) padding-box, var(--bevel) border-box, var(--grain-across) border-box, var(--wood); box-shadow: inset 0 3px 6px rgb(40 16 0 / .45), 0 4px 0 var(--wood-dark), 0 7px 10px rgb(0 0 0 / .18); }
 .sea-area { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; gap: 8px; }
 .sea-board { --side: min(100%, 54dvh, 480px); --edge: 17px; position: relative; flex: none; width: var(--side); padding: var(--edge); border-radius: 18px; box-shadow: var(--lift); margin-bottom: 8px; }
-.sea-board.small { --edge: 6px; width: min(40vw, 22dvh); border-radius: 10px; margin: 4px 0 8px; box-shadow: 0 5px 0 var(--wood-dark), 0 8px 12px rgb(0 0 0 / .22), inset 0 1.5px 0 rgb(255 240 210 / .38); }
+.sea-area { --small-sea: min(40vw, 22dvh); }
+.sea-board.small { --edge: 6px; width: var(--small-sea); border-radius: 10px; margin: 4px 0 8px; box-shadow: 0 5px 0 var(--wood-dark), 0 8px 12px rgb(0 0 0 / .22), inset 0 1.5px 0 rgb(255 240 210 / .38); }
 .ruler { position: absolute; display: grid; }
 .ruler.across { left: var(--edge); right: var(--edge); top: 0; height: var(--edge); grid-template-columns: repeat(8, 1fr); }
 .ruler.down { top: var(--edge); bottom: var(--edge); left: 0; width: var(--edge); grid-template-rows: repeat(8, 1fr); }
@@ -314,7 +318,7 @@ input[type='text'] {
 /* The shots of a salvo, in a strip of wood. The boards make room for it. */
 .sea-area:not(.salvo) .pegs { display: none; }
 .salvo > .sea-board { --side: min(100%, 54dvh - 24px, 480px); }
-.salvo .sea-board.small { width: min(36vw, 22dvh); }
+.sea-area.salvo { --small-sea: min(36vw, 22dvh); }
 .pegs { display: flex; flex: none; gap: 8px; min-height: 32px; padding: 4px 10px; border-radius: 12px; background: var(--wood); box-shadow: inset 0 1.5px 0 rgb(255 240 210 / .38), 0 3px 0 var(--wood-dark); }
 .pegs:empty { visibility: hidden; }
 .pegs i { position: relative; width: 24px; height: 24px; border-radius: 50%; background: rgb(50 22 4 / .5); box-shadow: inset 0 2px 3px rgb(0 0 0 / .45); }
@@ -323,7 +327,8 @@ input[type='text'] {
 .pegs .hit::after { background: radial-gradient(circle at 36% 30%, #ffb7a5 8%, #e2503a 38%, #a02a18); box-shadow: 0 0 0 1.5px rgb(255 240 215 / .75); }
 .pegs .miss::after { inset: 4px; background: radial-gradient(circle at 36% 30%, #fff 30%, #e4d8c3 62%, #b9a98d); }
 .pegs .fresh::after { animation: drop .25s calc(var(--nth) * .16s) ease-out backwards; }
-.label:has(.pegs) { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.sea-lower .label { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.salvo .sea-lower .label { min-height: 22px; }
 .pegs.small { gap: 3px; min-height: 0; padding: 2px 5px; border-radius: 7px; box-shadow: none; }
 .pegs.small i { width: 12px; height: 12px; }
 .pegs.small .miss::after { inset: 2px; }
@@ -352,11 +357,13 @@ input[type='text'] {
 .placing .ship.held .boat { scale: 1.05; filter: drop-shadow(0 8px 6px rgb(0 0 0 / .45)); }
 .placing .ship.bad { border-radius: 10px; background: rgb(208 67 47 / .6); }
 .peg-holes { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle, rgb(0 25 38 / .42) 10%, transparent 11%), linear-gradient(to right, transparent calc(100% - 1px), rgb(255 255 255 / .2) 0), linear-gradient(to bottom, transparent calc(100% - 1px), rgb(255 255 255 / .2) 0); background-size: 12.5% 12.5%; }
-.sea-lower { display: flex; justify-content: center; gap: 28px; }
+.sea-lower { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; justify-content: center; }
+.sea-lower > div { display: flex; flex-direction: column; align-items: center; }
 .label { font-size: .85rem; color: var(--ink-soft); }
-.afloat { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
-.afloat { gap: 5px; }
-.mini { height: 21px; }
+/* The same size as your own sea beside it. */
+.afloat { width: var(--small-sea); aspect-ratio: 1; margin: 4px 0 8px; padding: 4%; border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: space-evenly; }
+.mini { height: 20%; }
+.mini.gone { opacity: .34; filter: brightness(0); }
 .mini .boat { width: auto; }
 .mini .boat svg { width: auto; }
 
@@ -419,7 +426,7 @@ input[type='text'] {
 .pig .hint { min-height: 2.8em; }
 
 /* Memory Match */
-.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; width: min(100%, 42dvh, 380px); }
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 8px 8px 11px; border-radius: 18px; width: min(100%, 42dvh + 28px, 408px); }
 .card {
   aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; display: grid; place-items: center; font-size: min(12vw, 6.6dvh, 3.2rem); line-height: 1;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60' fill='none' stroke='%23321604' stroke-opacity='.42' stroke-width='2'%3E%3Crect x='7' y='7' width='46' height='46' rx='7'/%3E%3Cpath d='M30 15q3 12 15 15-12 3-15 15-3-12-15-15 12-3 15-15z' fill='%23321604' fill-opacity='.2'/%3E%3C/svg%3E") center / 100% 100% no-repeat, var(--grain), var(--wood);
@@ -475,10 +482,11 @@ input[type='text'] {
 .point.milled { box-shadow: 0 0 0 4px #ffe08a; }
 .point.chosen { box-shadow: 0 0 0 4px #fff; }
 .point.target { box-shadow: 0 0 0 4px #fff; animation: breathe 1.2s ease-in-out infinite; }
-.reserves { display: flex; justify-content: space-between; width: min(100%, 480px); min-height: 22px; }
-.reserve { display: flex; }
-.reserve .disc { width: 20px; height: 20px; }
-.reserve .disc + .disc { margin-left: -5px; }
+.reserves { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; width: min(100%, 56dvh, 480px); transition: opacity .3s, visibility .3s; }
+.reserves.away { opacity: 0; }
+.reserve { min-width: 0; height: 34px; padding: 0 3px; display: flex; align-items: center; border-radius: 11px; }
+.reserve:last-child { flex-direction: row-reverse; }
+.reserve .disc { flex: 0 1 20px; min-width: 0; width: 20px; height: 20px; }
 
 /* Dominoes */
 .dominoes { flex: 1; min-height: 0; width: 100%; max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
@@ -499,15 +507,15 @@ input[type='text'] {
 .last-bone .bone-face { fill: #ffe9ae; }
 .ghost { cursor: pointer; animation: breathe 1.2s ease-in-out infinite; }
 .ghost .bone-face { fill: #ffe08a; }
-.domino-hand { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 4px; min-height: 78px; }
-.domino { width: 40px; height: 78px; padding: 1px; border: 0; border-radius: 9px; background: none; transition: translate .12s; }
+.domino-hand { display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 8px 4px; min-height: 104px; padding: 9px 4px 5px; }
+.domino { width: min(40px, (100vw - 72px) / 7); height: auto; aspect-ratio: 40 / 78; padding: 1px; border: 0; border-radius: 9px; background: none; transition: translate .12s; }
 .domino .bone { width: 100%; height: 100%; pointer-events: none; }
-.domino:disabled { opacity: .5; cursor: default; }
+.domino:disabled { opacity: .55; cursor: default; }
 .domino.fits { translate: 0 -4px; }
 .domino.chosen { box-shadow: 0 0 0 3px var(--go); translate: 0 -8px; }
-.domino-hand.many .domino { width: 34px; height: 65px; }
+.domino-hand.many .domino { width: 34px; }
 .domino-hand.tiny { gap: 4px 2px; }
-.domino-hand.tiny .domino { width: 28px; height: 53px; }
+.domino-hand.tiny .domino { width: 28px; }
 .away { visibility: hidden; }
 
 /* Darts and Shooting Gallery */
@@ -549,7 +557,7 @@ input[type='text'] {
 .gallery-call b { max-width: 100%; font-size: 1.7rem; line-height: 1.15; font-weight: 900; overflow-wrap: anywhere; }
 .gallery-call.go { padding: 0; border: 0; background: none; box-shadow: none; animation: go .7s ease-out both; }
 .gallery-call.go b { font-size: 5rem; color: #ffe08a; text-shadow: 0 5px 0 #7c4a10, 0 10px 18px rgb(0 0 0 / .6); }
-.ammo { flex: none; min-height: 64px; margin-top: 10px; padding: 6px 12px 6px 8px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 16px; background: var(--paper); font-weight: 800; }
+.ammo { flex: none; min-height: 66px; margin: 10px 0 5px; padding: 1px 8px; display: flex; align-items: center; justify-content: center; gap: 6px; color: #fff6e4; text-shadow: 0 1px 2px rgb(40 16 0 / .7); font-weight: 800; }
 .cylinder { flex: none; width: 52px; height: 52px; margin-right: 6px; }
 .cylinder svg { display: block; width: 100%; height: 100%; transition: transform .28s cubic-bezier(.3, 1.5, .6, 1); }
 .shell { opacity: 0; transition: opacity .12s; }
@@ -568,11 +576,10 @@ input[type='text'] {
 /* Sizes here come from the small stage, not from the phone's screen. */
 .demo-board :is(.ttt, .four, .dots, .grid-board, .morris) { --side: 290px; }
 .demo-board .sea-board { --side: 244px; }
-.demo-board .sea-board.small { width: 96px; }
-.demo-board .mini { height: 18px; }
+.demo-board .sea-area { --small-sea: 96px; }
 .demo-board .four-pops { --side: 290px; }
-.demo-board .cards { width: 250px; }
-.demo-board .center-area:has(.hint:not([hidden])) .cards { width: 226px; }
+.demo-board .cards { width: 254px; }
+.demo-board .center-area:has(.hint:not([hidden])) .cards { width: 238px; }
 .demo-board .card { font-size: 34px; }
 .demo-board .pig .tray { width: 170px; }
 .demo-board button:disabled { opacity: 1; }
@@ -667,9 +674,9 @@ textarea { width: 100%; padding: 10px 14px; border: 2px solid var(--line); borde
 @media (max-height: 760px) {
   .sea-area { gap: 0; }
   .sea-board { --side: min(100%, 50dvh); }
-  .sea-board.small { width: 18dvh; }
+  .sea-area { --small-sea: 18dvh; }
   .salvo > .sea-board { --side: min(100%, 50dvh - 18px); }
-  .salvo .sea-board.small { width: calc(18dvh - 8px); }
+  .sea-area.salvo { --small-sea: calc(18dvh - 8px); }
   .salvo > .pegs { min-height: 26px; padding: 3px 9px; }
   .salvo > .pegs i { width: 20px; height: 20px; }
 }
@@ -686,11 +693,14 @@ textarea { width: 100%; padding: 10px 14px; border: 2px solid var(--line); borde
   .menu { gap: 16px; }
   .menu .stack { gap: 9px; }
   .sea-board { --side: min(100%, 50dvh); }
-  .sea-board.small { width: 17dvh; }
-  .salvo .sea-board.small { width: calc(17dvh - 10px); }
+  .sea-area { --small-sea: 17dvh; }
+  .sea-area.salvo { --small-sea: calc(17dvh - 10px); }
   .label { font-size: .75rem; }
-  .afloat { gap: 5px; margin-top: 5px; }
-  .mini { height: 16px; }
+}
+@media (max-height: 600px) {
+  .cards { width: min(100%, 36dvh + 28px); }
+  .sea-area { --small-sea: calc(17dvh - 14px); }
+  .sea-area.salvo { --small-sea: calc(17dvh - 26px); }
 }
 @media (max-width: 345px) {
   .plate { gap: 4px; }

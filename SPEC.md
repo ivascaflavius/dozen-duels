@@ -269,7 +269,7 @@ Games go by the generic names above. Avoid Connect Four, Battleship, Othello and
 index.html  style.css  LICENSE
 manifest.webmanifest  icons/   what installing needs
 sw.js                offline copy of every file
-art/                 the cover and the README's screenshots
+art/                 the cover
 js/
   main.js            startup, menus, dialogs
   extras.js          daily challenge and records screens, backup, install and About dialogs
@@ -443,6 +443,7 @@ All 12 games feel like pieces from the same box: warm wood boards, chunky painte
 - **Accent color** for each game type, used on tiles, headers and highlights.
 - **Light and dark themes:** a daylight table and an evening one. The default follows the phone's setting. Browsers that darken light pages by themselves, such as Safari 27.3 and Chrome on Android, are asked not to.
 - **Drawing:** SVG and CSS for board games, canvas for Darts and Shooting Gallery. Wood grain is drawn in code or as small repeating images, not large photos.
+- **Trays:** what waits beside a board sits in a shallow wooden box: your dominoes, the ships still afloat, pieces to place in Nine Men's Morris, shots in Shooting Gallery. The cards of Memory Match and the power gauge in Darts are framed the same way. A tray is darker and flatter than the board and never glows, so the board stays the thing to look at. Sunk ships leave a dark shape in theirs. Trays keep their size as they empty, so nothing moves.
 - **Pressing and pointing:** wooden buttons go down when pressed. Buttons without wood, such as Back, get a soft patch of colour instead. With a mouse, buttons brighten under it and the boards show what can be played: a disc over the column, the line about to be drawn, a piece that can move. A touch screen gets none of the mouse highlights, as they'd stay behind after a tap.
 - **Motion:** pieces slide, drop and flip with a little weight. Most animations last under 400 ms and never hold up the next move. With reduced motion on, they become simple fades.
 - Every button and choice has a small icon beside its words, never instead of them. They're drawn in `icons.js` in the color of the text.

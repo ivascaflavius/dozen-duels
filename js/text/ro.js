@@ -578,7 +578,6 @@ export const ro = {
     theirSalvo: (hits, sunk) => (sunk.length ? sunk.map((n) => `Ți-a scufundat o navă de ${n}!`).join(' ') : hits ? `Te-a lovit${hits === 1 ? '' : ` de ${hits} ori`}!` : 'Toate au ratat.'),
     shipsSunk: (n) => count(n, 'Navă scufundată!', 'nave scufundate!'),
     left: 'Încă plutesc',
-    noneLeft: 'Niciuna',
     ship: (n) => `Navă de ${n}`,
     hit: 'Lovit! Mai tragi o dată.',
     sunk: (n) => `Ai scufundat o navă de ${n}! Mai tragi o dată.`,

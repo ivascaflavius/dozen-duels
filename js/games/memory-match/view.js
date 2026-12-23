@@ -18,7 +18,7 @@ export function mount(root, { onMove }) {
   const score = h('p', { class: 'pips big-pips' });
   const cards = Array.from({ length: CARDS }, (_, card) => h('button', { class: 'card', type: 'button', onclick: () => { if (!looking) onMove({ type: 'flip', card }); } }));
   const note = h('p', { class: 'hint', 'aria-live': 'polite' });
-  root.append(h('div', { class: 'center-area' }, score, h('div', { class: 'cards' }, cards), note));
+  root.append(h('div', { class: 'center-area' }, score, h('div', { class: 'cards inset' }, cards), note));
 
   // They're face down by now, and have already changed places in the rules:
   // each one starts from where the other is and slides home.

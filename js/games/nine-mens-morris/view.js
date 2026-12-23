@@ -32,7 +32,7 @@ export function mount(root, { onMove }) {
   };
   let points = [];
   const board = h('div', { class: 'morris board' });
-  const hands = { host: h('div', { class: 'reserve' }), guest: h('div', { class: 'reserve' }) };
+  const hands = { host: h('div', { class: 'reserve inset' }), guest: h('div', { class: 'reserve inset' }) };
   const hint = h('p', { class: 'hint', 'aria-live': 'polite' });
   root.append(h('div', { class: 'center-area' }, h('div', { class: 'reserves' }, hands.host, hands.guest), board, hint));
 
@@ -78,6 +78,9 @@ export function mount(root, { onMove }) {
     });
   }
 
+  // They keep their room when they go, so the board stays where it is.
+  const trays = () => hands.host.parentElement.classList.toggle('away', !view.hand.host && !view.hand.guest);
+
   function message(names) {
     if (!moves.length) return view.removing ? text.taking(names[view.turn]) : '';
     if (view.removing) return text.take;
@@ -114,6 +117,7 @@ export function mount(root, { onMove }) {
         el.setAttribute('aria-label', text.left(names[seat], view.hand[seat]));
         if (el.childElementCount !== view.hand[seat]) el.replaceChildren(...Array.from({ length: view.hand[seat] }, () => disc3d(seat)));
       }
+      trays();
       input.select(null);
       mark();
       hint.textContent = message(names);

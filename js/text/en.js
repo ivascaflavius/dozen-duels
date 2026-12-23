@@ -565,7 +565,6 @@ export const en = {
     theirSalvo: (hits, sunk) => `${sunk.length ? sunk.map((n) => `Your ship of ${n} was sunk!`).join(' ') : hits ? `You were hit${hits === 1 ? '' : ` ${hits} times`}!` : 'They all missed.'}`,
     shipsSunk: (n) => (n === 1 ? 'Ship sunk!' : `${n} ships sunk!`),
     left: 'Still afloat',
-    noneLeft: 'None',
     ship: (n) => `Ship of ${n}`,
     hit: 'Hit! Fire again.',
     sunk: (n) => `You sank a ship of ${n}! Fire again.`,

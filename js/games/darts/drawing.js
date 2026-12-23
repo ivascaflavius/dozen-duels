@@ -73,12 +73,15 @@ export function drawDart(g, seat, x, y, size, { tilt = 0, squash = 1, spin = 0, 
 export const COLORS = { good: '#8fcf88', soft: '#ffe08a', hard: '#ff8a70' };
 
 // The green band is the power that lands on the aim.
-export function drawGauge(g, { x, top, height }, { ideal, max, good }, power, quality, label, ink) {
+export function drawGauge(g, { x, top, height }, { ideal, max, good }, power, quality, label, style) {
+  const ink = style.color;
   const width = 16;
   const at = (p) => top + height * (1 - clamp(p / max, 0, 1));
   const band = at(ideal - good) - at(ideal + good);
   g.save();
-  g.fillStyle = '#0006'; g.beginPath(); g.roundRect(x - 3, top - 3, width + 6, height + 6, 11); g.fill();
+  // A wooden frame, like the trays of the other games.
+  for (const [colour, down] of [['--wood-dark', 4], ['--wood', 0]]) { g.fillStyle = style.getPropertyValue(colour); g.beginPath(); g.roundRect(x - 8, top - 8 + down, width + 16, height + 16, 14); g.fill(); }
+  g.fillStyle = '#0006'; g.beginPath(); g.roundRect(x - 2, top - 2, width + 4, height + 4, 10); g.fill();
   g.save();
   g.beginPath(); g.roundRect(x, top, width, height, 8); g.clip();
   g.fillStyle = '#51311a'; g.fillRect(x, top, width, height);
@@ -86,9 +89,9 @@ export function drawGauge(g, { x, top, height }, { ideal, max, good }, power, qu
   if (power) { g.fillStyle = COLORS[quality]; g.fillRect(x, at(power), width, top + height - at(power)); }
   g.restore();
   g.strokeStyle = '#8fcf88'; g.lineWidth = 2; g.strokeRect(x - 2, at(ideal + good), width + 4, band);
-  if (power) { g.fillStyle = ink; g.beginPath(); g.moveTo(x - 5, at(power)); g.lineTo(x - 15, at(power) - 7); g.lineTo(x - 15, at(power) + 7); g.fill(); }
+  if (power) { g.fillStyle = ink; g.beginPath(); g.moveTo(x - 6, at(power)); g.lineTo(x - 18, at(power) - 7); g.lineTo(x - 18, at(power) + 7); g.fill(); }
   g.fillStyle = ink; g.font = `700 12px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
-  g.fillText(label, x + width / 2 - 4, top - 10);
+  g.fillText(label, x + width / 2 - 4, top - 15);
   g.restore();
 }
 

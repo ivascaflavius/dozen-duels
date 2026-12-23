@@ -41,7 +41,7 @@ export function mount(root, { onMove, playSound, settings }) {
   const cylinder = drawing(CYLINDER, 'cylinder');
   const loose = Array.from({ length: SHOTS }, () => h('i'));
   const label = h('span');
-  const ammo = h('div', { class: 'ammo' }, cylinder, loose, label);
+  const ammo = h('div', { class: 'ammo inset' }, cylinder, loose, label);
   const stage = h('div', { class: 'touch-stage gallery-stage' }, canvas, call, cover);
   root.append(h('div', { class: 'touch-area' },
     h('div', { class: 'touch-score' }, h('span', {}, piece('host'), scores.host), h('div', { class: 'gallery-time' }, round, clock), h('span', {}, scores.guest, piece('guest'))),

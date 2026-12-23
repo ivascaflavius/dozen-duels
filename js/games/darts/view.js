@@ -150,7 +150,7 @@ export function mount(root, { onMove }) {
   }
 
   // ---- drawing
-  const gauge = (power) => drawGauge(g, { x: W - 30, top: cy + R * 1.2 + 26, height: Math.max(60, H - cy - R * 1.2 - 60) }, POWER, power, power && quality(power), text.power, getComputedStyle(canvas).color);
+  const gauge = (power) => drawGauge(g, { x: W - 30, top: cy + R * 1.2 + 26, height: Math.max(60, H - cy - R * 1.2 - 60) }, POWER, power, power && quality(power), text.power, getComputedStyle(canvas));
   const arrow = (tip, { power, angle }, frozen) => drawArrow(g, tip, angle, (40 + clamp(power / POWER.max, 0, 1) * 160) * k, COLORS[quality(power)], frozen);
 
   function drawHeld(now) {

@@ -8,10 +8,6 @@ Twelve quick two-player games for your phone. Play a friend online, share one sc
 
 Nothing to download and no account. It runs in the browser, and you can install it from there to play offline.
 
-| | | | |
-|---|---|---|---|
-| ![The main menu](art/menu.webp) | ![A game of Reversi](art/reversi.webp) | ![A game of Sea Battle](art/sea-battle.webp) | ![A game of Darts](art/darts.webp) |
-
 ## The games
 
 | Type | Games |
@@ -81,7 +77,7 @@ npm test
 - `js/shell/`: everything the games share, such as matches, scoring, online play and sound
 - `js/main.js` and `js/extras.js`: menus and dialogs
 - `js/text/`: all wording, in English and Romanian
-- `art/`: the cover and the screenshots above
+- `art/`: the cover
 
 Two things to remember:
 
