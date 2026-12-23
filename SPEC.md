@@ -195,9 +195,10 @@ Computer levels follow one pattern: **Easy** makes obvious mistakes, **Normal** 
 ### 4.11 Darts
 - Standard board. Three rounds of three darts each, highest total wins.
 - Singles score 1 to 20, with double and triple rings, 25 for the outer bull and 50 for the bull.
-- **Touch:** hold and drag to aim. The sight drifts, and drifts more the longer you hold.† Flick up to throw. A flick that's too soft lands low, too hard lands high. Lifting without a flick doesn't throw.
+- **Touch:** hold and drag to aim. The sight drifts, and drifts more the longer you hold.† Each hold drifts differently, so it can't be learned by heart. An arrow shows the angle and a gauge the power, and both stay up after the throw to learn from. Flick up to throw. A flick that's too soft lands low, too hard lands high. Lifting without a flick doesn't throw.
 - If level, one extra dart each, up to three times, then it's a draw.†
-- **Timeout:** throws at the current aim.
+- **Timeout:** throws at the current aim, or loosely toward the middle if nothing is being aimed.
+- **Keyboard:** arrow keys aim, Space throws.
 - **Computer:** picks a target and misses by a random amount that shrinks with difficulty.
 
 ### 4.12 Shooting Gallery
@@ -212,9 +213,9 @@ Computer levels follow one pattern: **Easy** makes obvious mistakes, **Normal** 
 | Decoy (duckling) | −20 | Looks friendly; leave it alone |
 
 - Six shots, then a one-second reload by tapping the ammo bar.† A score can't go below zero.†
-- **Online:** both play at once after a shared countdown, with identical targets from the same seed. Each phone scores its own player and sends the result.
+- **Online:** once both have finished with the quick help, both play at once after a shared countdown, with identical targets from the same seed. Each phone scores its own player and sends the result.
 - **Same phone:** players go one after the other. The second gets the same values, speeds and timing on different paths, so it's fair but not a preview.
-- Leaving the app doesn't stop the clock.†
+- Leaving the app doesn't stop the clock.† If the page is reloaded, the run goes on but the points so far are lost.
 - **Computer:** simulated with a reaction time and a hit chance for each target.
 - Use original art and this name. Nothing should resemble Nintendo's Duck Hunt.
 
@@ -269,7 +270,7 @@ The shell never contains rules for a particular game, and a game never touches t
 export default {
   id: 'sea-battle',
   name: 'Sea Battle',
-  type: 'hidden',            // quick | strategy | luck | hidden | touch
+  type: 'hidden',            // quick | strategy | luck | hidden | skill
   hasSecrets: true,          // use the "pass the phone" cover
 
   // Rules: pure, with no DOM, clock, network or unseeded randomness
@@ -284,7 +285,8 @@ export default {
 
   // Behavior
   timeoutMove(state, seat, random),
-  decisionSeconds(state),    // optional; 30 if missing
+  decisionSeconds(state, seat), // optional; 30 if missing, no limit if null
+  runsOn(state, seat),       // optional; true while nothing may pause this player
   chooseAiMove(view, seat, level, random),
 
   // Screen
@@ -508,22 +510,32 @@ A single game skips 4, 5 and 9. Full Dozen and Playlist skip 4, and Playlist als
 | **3. Depth** | Reversi, Checkers, Nine Men's Morris, Dominoes, bans, Ten, Playlist, quick help (5.15) | Ten games work, and Hard clearly beats Easy in simulated matches of each |
 | **4. Touch** | Darts, Shooting Gallery, Full Dozen | Both feel fair and meet the 5.11 targets on one iPhone and one Android phone, and a Full Dozen can be completed |
 | **5. Finish** | Records with backup, undo, daily challenge, installing, offline play and updates, music, final art | Installs and plays offline. An update arriving mid-match doesn't interrupt it. Someone new can start a match without help |
+| **6. Wrap up** | Tidy the spec and docs, license, About page, new README with cover art | Someone who finds the repository can see what it is, play it and know what they may do with the code. Nothing in the docs is out of date |
 
 **Stage 1 so far:** everything in its row is built. Automated tests cover the rules, reconnecting and message checks, and a real connection worked between two browser windows on one computer. The phone tests in the last column still have to be done.
 
 **Stage 2 so far:** everything in its row is built. Automated tests play 300 whole random Quick 5 matches, and full ones were played in a browser against the computer and online between two windows. On one phone, three games in a row were played in the browser, not a whole match. The sounds have not been judged by ear.
 
-**Stage 3 so far:** everything in its row is built, including quick help, which moved here from stage 5 because these are the games people are least likely to know. In simulated matches Hard beat Easy 20 out of 20 times in Reversi, Checkers and Nine Men's Morris, and 394 out of 600 (66%) in Dominoes, where the draw matters a lot. Whole matches were played in a browser: a Quick 5 with bans and a Ten against the computer, a playlist on one phone, and a playlist online between two windows. Not yet tried on a real phone.
+**Stage 3 so far:** everything in its row is built, including quick help, which moved here from stage 5 because these are the games people are least likely to know. In simulated matches Hard beat Easy 20 out of 20 times in Reversi, Checkers and Nine Men's Morris, and 394 out of 600 (66%) in Dominoes, where the draw matters a lot. Whole matches were played in a browser: a Quick 5 with bans and a Ten against the computer, a playlist on one phone, and a playlist online between two windows. The author judged it good, and connected two real phones.
+
+**Stage 4 so far:** everything in its row is built. Both games were played in a browser against the computer and on one phone, and Shooting Gallery online between two windows. Automated tests play 20 whole Full Dozens, and the final of one was played in the browser. On average the computer scores 123, 152 and 258 at Darts, and 79, 243 and 465 at Shooting Gallery, from Easy to Hard. A frame takes about 1 to 3 ms to draw on a computer. How both games feel, their frame rate and their sounds still have to be checked on real phones, and the values marked † tuned there.
 
 **What we learned about connecting (December 2026):**
 - Browsers hide a phone's local address behind a temporary name. On the network tested, a name more than about two minutes old could no longer be found, and going through the router's public address failed too. So each connection now runs in a hidden frame of its own, which gets a fresh name.
 - Trystero repeats a failed attempt only every minute or two, so the app reopens the room itself: every 16 seconds for the guest, every minute for the host.
 - Two of Trystero's four default matchmaking servers were down. The app lists three that work in `network.js`; check them now and then.
-- A first try between a MacBook and a Galaxy S25 Ultra on the same Wi-Fi failed, on the stage 1 version. The cause isn't known yet. If it still fails, that is a strong case for a TURN relay.
+- Two real phones connect, including by scanning the QR code. A first try between a MacBook and a Galaxy S25 Ultra failed on the stage 1 version, before the changes above.
 
-**Early experiment, built in stage 2 as `experiments/darts.html`:** a rough, throwaway Darts throw on a real phone. Whether the aim and flick feel good is the biggest unknown among the games. If it doesn't work after a few tries, change the control or swap the game before stage 4. First verdict: good overall, but the angle and power need to be visible, the dart should stay in view while held, and the throw needs a better animation. The second version adds those, plus a third way to throw, pulling back and letting go.
+**Darts control:** three ways to throw were tried on a real phone in a throwaway page, since deleted. "Hold and flick" won.
 
 Stop after stage 2 and play it with a few people. If they don't ask for a rematch, fix that before adding games.
+
+### Wrap up (stage 6)
+
+- **Spec and docs:** describe the game as it is. Remove the build order, the "so far" notes, past decisions, failed attempts, settled questions and the † marks. Keep only the reasons someone would need before changing something, such as why connections run in a hidden frame.
+- **License:** add a `LICENSE` file. MIT is suggested, as it's short and lets others reuse the code.† Check that everything borrowed, including Trystero and the parts taken from Ladders & Fangs, allows it, and credit it where needed.
+- **About page:** opened from the main menu. It names the author, says that the idea was expanded and the game built using AI, and shows the version, the license and a link to the repository.
+- **README:** cover art at the top in the toy box style, a link to play on GitHub Pages, the 12 games, the ways to play, a few screenshots, and then how to run and test it. The cover art also becomes the preview picture shown when the link is shared.
 
 ### Tests
 
@@ -548,7 +560,7 @@ For the shell:
 
 | Question | Why it matters | Current thinking |
 |---|---|---|
-| **Which TURN relay?** | Some mobile networks block direct connections, and Ladders & Fangs has no fallback | Measure in stage 1 with the connection details log. A relay needs credentials, and any placed in a public static site can be copied. Prefer a provider with short-lived credentials (which needs a tiny helper service) or a strict usage cap |
+| **Which TURN relay?** | Some mobile networks block direct connections, and Ladders & Fangs has no fallback | Less urgent now that two real phones connect, but not tested on mobile data. Measure with the connection details log. A relay needs credentials, and any placed in a public static site can be copied. Prefer a provider with short-lived credentials (which needs a tiny helper service) or a strict usage cap |
 | **Which Trystero version and strategy?** | Ladders & Fangs loads version 0.20.0 with the torrent strategy from a CDN, so online play depends on both | Start with the same, then compare other strategies on real phones |
 | **Is the name free?** | A web search found no game called Dozen Duels, but stores and trademarks weren't checked | Check before publicizing it |
 | **Are the lengths right?** | A Quick 5 that drags loses its appeal | Time real games in stage 2, then adjust boards and limits |

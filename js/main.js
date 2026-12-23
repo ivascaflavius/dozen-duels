@@ -135,7 +135,7 @@ function play(match) {
 }
 
 function startSession(setup) {
-  session = new Session(setup, { onChange: onSessionChange, onTick: drawTimer, save: saveMatch, needsHelp });
+  session = new Session(setup, { onChange: onSessionChange, onTick: drawTimer, save: saveMatch, needsHelp, lateMove: () => gameView?.view.lateMove?.() });
   dialogs = [];
   resultFor = null;
   askedRematch = false;
@@ -218,6 +218,7 @@ function resultSound() {
 function onSessionChange() {
   const key = keyOf(session.match);
   makeSounds(key);
+  if (dialogs[0]?.kind === 'running' && !session.runsOn) dialogs = [];
   if (resultFor && resultFor !== key) { resultFor = null; askedRematch = false; }
   if (session.outcome && (session.match.kind === 'game' || session.match.finished()) && resultFor !== key) {
     const current = session;
@@ -373,6 +374,7 @@ function askToLeave() {
 }
 
 function pause() {
+  if (session?.runsOn) { if (!document.hidden) openDialog('running'); return; }
   if (session && !session.match.finished()) session.setPaused(true);
 }
 
@@ -487,7 +489,7 @@ function turnText() {
   if (kind === 'starter' || kind === 'decider') return T.series[kind];
   if (session.outcome) return T.game.over;
   if (session.mode !== 'local') {
-    if (active.length === 2) return T.game.bothTurn;
+    if (active.length === 2) return session.match.gameId === 'shooting-gallery' ? T.game.bothPlay : T.game.bothTurn;
     if (active.includes(session.viewer)) return T.game.yourTurn;
     return session.mode === 'online' ? T.game.waitingFor(nameOf(active[0])) : T.game.turnOf(nameOf(active[0]));
   }
@@ -527,7 +529,7 @@ function drawGame() {
   if (gameView && gameView.key !== key) { gameView.view.destroy(); gameView = null; }
   if (!view) return;
   gameView ||= { key, view: match.rules.mount(frame.stage, { onMove: (move) => session?.act(move), playSound, settings: getSettings() }) };
-  gameView.view.update(view, { canAct: session.canAct(), names: shownNames(), history: match.history, bans: match.bans || [], samePhone: session.mode === 'local' });
+  gameView.view.update(view, { canAct: session.canAct(), names: shownNames(), history: match.history, bans: match.bans || [], samePhone: session.mode === 'local', online: !!online });
 }
 
 // ---------------------------------------------------------------- dialogs
@@ -535,6 +537,7 @@ function drawGame() {
 function matchDialog() {
   if (screen !== 'game' || !session) return null;
   if (session.match.finished()) return resultFor ? 'result' : null;
+  if (session.runsOn) return null;
   if (session.paused) return 'pause';
   if (!session.connected || session.link?.opponentPaused) return 'waiting';
   if (session.reading) return 'rules';
@@ -602,6 +605,9 @@ const DIALOGS = {
   card: ({ gameId }) => (session
     ? [...helpCard(gameId, session.match.options?.mode), button(T.help.done, closeDialog, 'primary')]
     : [...helpCard(gameId), button(T.help.try, () => tryGame(gameId), 'primary'), button(T.help.another, closeDialog, 'quiet')]),
+
+  // The clock doesn't stop for this one.
+  running: () => [h('h2', {}, T.pause.running), button(T.pause.resume, closeDialog, 'primary'), button(T.pause.leave, askToLeave, 'quiet')],
 
   confirm: ({ message, yes, no, onYes }) => [h('p', { class: 'big' }, message), button(no, closeDialog, 'primary'), button(yes, onYes, 'quiet')],
 

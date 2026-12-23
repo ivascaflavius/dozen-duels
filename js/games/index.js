@@ -12,6 +12,8 @@ export const GAMES = [
   { id: 'memory-match', type: 'luck', load: () => import('./memory-match/index.js') },
   { id: 'dominoes', type: 'hidden', load: () => import('./dominoes/index.js') },
   { id: 'sea-battle', type: 'hidden', load: () => import('./sea-battle/index.js') },
+  { id: 'darts', type: 'skill', load: () => import('./darts/index.js') },
+  { id: 'shooting-gallery', type: 'skill', load: () => import('./shooting-gallery/index.js') },
 ];
 
 // Steps between the games of a series. They follow the same contract but

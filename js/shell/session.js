@@ -38,7 +38,12 @@ export class Session {
   get connected() { return !this.link || this.link.status === 'connected'; }
 
   // Nothing should move while either player is away.
-  get stopped() { return this.paused || this.reading || !this.connected || !!this.link?.opponentPaused || !!this.link?.opponentReading; }
+  // A run against the clock, which nothing may interrupt.
+  get runsOn() { return !!this.viewer && !!this.match?.rules.runsOn?.(this.match.state, this.viewer) && !this.outcome; }
+
+  get stopped() { return !this.runsOn && this.isHeld; }
+
+  get isHeld() { return this.paused || this.reading || !this.connected || !!this.link?.opponentPaused || !!this.link?.opponentReading; }
 
   canAct() {
     return !this.stopped && !this.cover && !!this.viewer && this.match.log.activeSeats().includes(this.viewer);
@@ -53,7 +58,7 @@ export class Session {
   }
 
   setPaused(paused) {
-    if (this.paused === paused) return;
+    if (this.paused === paused || (paused && this.runsOn)) return;
     this.paused = paused;
     this.link?.setPaused(paused);
     this.update();
@@ -211,7 +216,8 @@ export class Session {
     if (!this.timerOn || !this.viewer || !log.activeSeats().includes(this.viewer)) { this.countdown.clear(); return; }
     if (!this.canAct()) { this.countdown.hold(); return; }
     const key = `${gameNumber}:${this.viewer}:${log.counts[this.viewer]}`;
-    const seconds = rules.decisionSeconds ? rules.decisionSeconds(state) : DECISION_SECONDS;
-    this.countdown.run(key, seconds, () => this.act(rules.timeoutMove(this.match.state, this.viewer, this.random), true));
+    const seconds = rules.decisionSeconds ? rules.decisionSeconds(state, this.viewer) : DECISION_SECONDS;
+    if (!seconds) { this.countdown.clear(); return; }
+    this.countdown.run(key, seconds, () => this.act(this.callbacks.lateMove?.() || rules.timeoutMove(this.match.state, this.viewer, this.random), true));
   }
 }

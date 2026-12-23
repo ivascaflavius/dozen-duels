@@ -34,6 +34,8 @@ export const T = {
     'memory-match': { name: 'Memory Match', how: 'Find the most pairs. A match goes again.' },
     dominoes: { name: 'Dominoes', how: 'Match the ends. First to run out of tiles wins.' },
     'sea-battle': { name: 'Sea Battle', how: 'Sink all four ships. A hit shoots again.' },
+    darts: { name: 'Darts', how: 'Hold to aim, flick to throw. Most points from nine darts.' },
+    'shooting-gallery': { name: 'Shooting Gallery', how: 'Hit what you can in 30 seconds. Spare the ducklings.' },
   },
 
   help: {
@@ -61,6 +63,8 @@ export const T = {
       'memory-match': ['Find the most pairs.', 'Turn over two cards. If they match you keep them and go again.', 'It ends when every pair is found.'],
       dominoes: ['Be first to play all your tiles.', 'Play a tile that matches either end of the line. If nothing fits, draw until something does.', 'If nobody can play, the fewest spots left wins.'],
       'sea-battle': ['Sink all four rival ships.', 'Place your ships, then tap a square to fire. A hit fires again.', 'First to sink the whole fleet wins.'],
+      darts: ['Score the most with nine darts, three at a time.', 'Hold and drag to aim, then flick up to throw. Too soft lands low, too hard lands high.', 'The thin rings count double and triple. The middle is 50.'],
+      'shooting-gallery': ['Score the most in 30 seconds.', 'Tap targets to hit them. After six shots, tap the bar below to reload.', 'Cans are 10, bottles 25, stars 50. A duckling costs you 20.'],
     },
   },
 
@@ -69,10 +73,11 @@ export const T = {
     local: 'Same phone',
     host: 'Host a game',
     format: 'Match',
-    formats: { single: 'Single', quick5: 'Quick 5', ten: 'Ten', playlist: 'Playlist' },
+    formats: { single: 'Single', quick5: 'Quick 5', ten: 'Ten', dozen: 'Full Dozen', playlist: 'Playlist' },
     formatHints: {
       quick5: 'You each ban a game in secret, then play five. The loser chooses the next one, and the last counts double.',
-      ten: 'Ten different games. The loser chooses the next one, and the last counts double.',
+      ten: 'You each ban a game in secret, then play the other ten. The loser chooses the next one, and the last counts double.',
+      dozen: 'All twelve games. The loser chooses the next one, and the last counts double.',
       playlist: 'Your own list, played in order. The last game counts double.',
     },
     playlist: 'Your playlist',
@@ -125,6 +130,7 @@ export const T = {
     yourTurn: 'Your turn',
     turnOf: (name) => `${name}’s turn`,
     bothTurn: 'Both choose',
+    bothPlay: 'Both at once',
     waitingFor: (name) => `Waiting for ${name}`,
     over: 'Game over',
     wins: 'wins',
@@ -184,6 +190,7 @@ export const T = {
 
   pause: {
     title: 'Paused',
+    running: 'The clock is still running!',
     online: 'The other player is waiting too.',
     resume: 'Resume',
     leave: 'Leave match',
@@ -216,7 +223,7 @@ export const T = {
     youLose: 'You lose',
     wins: (name) => `${name} wins!`,
     draw: 'It’s a draw',
-    detail: { 'tic-tac-toe': 'Rounds', 'dots-and-boxes': 'Boxes', 'memory-match': 'Pairs', pig: 'Points', reversi: 'Discs', dominoes: 'Pips left' },
+    detail: { 'tic-tac-toe': 'Rounds', 'dots-and-boxes': 'Boxes', 'memory-match': 'Pairs', pig: 'Points', reversi: 'Discs', dominoes: 'Pips left', darts: 'Points', 'shooting-gallery': 'Points' },
     forfeit: {
       quit: (name) => `${name} left the match.`,
       claim: (name) => `${name} didn’t come back.`,
@@ -319,6 +326,31 @@ export const T = {
     draw: (n) => `Nothing fits. Draw (${n} left)`,
     drew: (name, n) => `${name} drew ${n === 1 ? '1 tile' : `${n} tiles`}.`,
     passed: (name) => (name === 'You' ? 'You can’t play, so you pass.' : `${name} can’t play and passes.`),
+  },
+
+  darts: {
+    board: 'Dartboard. Hold to aim, then flick up to throw. Or use the arrow keys and Space.',
+    how: 'Hold to aim, then flick up.',
+    power: 'Power',
+    round: (n, total) => `Round ${n} of ${total}`,
+    extra: 'One more dart each',
+    good: 'Just right',
+    soft: 'A little soft',
+    hard: 'A little hard',
+    hit: (number, times) => (number === 25 ? (times === 2 ? 'Bull!' : '25') : ['Miss', String(number), `Double ${number}`, `Triple ${number}`][times]),
+  },
+
+  gallery: {
+    stall: 'Shooting gallery with moving targets',
+    score: 'Score',
+    time: 'Time',
+    start: 'Start',
+    notReady: (name) => `Waiting for ${name} to be ready…`,
+    reload: 'Reload',
+    reloading: 'Reloading…',
+    total: (n) => `${n} points!`,
+    waiting: (name) => `Waiting for ${name} to finish…`,
+    beat: (name, n) => `${name} scored ${n}. Can you beat it?`,
   },
 
   seaBattle: {

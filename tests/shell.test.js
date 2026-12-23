@@ -81,6 +81,23 @@ test('quick help holds the game, the computer and the cover until it is read', (
   s.close();
 });
 
+test('a run against the clock starts paused if need be, but then nothing stops it', async () => {
+  await loadGame('shooting-gallery');
+  const s = session('computer', 'shooting-gallery');
+  s.setPaused(true);
+  assert.deepEqual([s.paused, s.canAct()], [true, false]);
+  s.setPaused(false);
+  assert.ok(s.act({ type: 'ready' }));
+  s.match.log.play('guest', { type: 'ready', seat: 'guest' });
+  assert.ok(s.act({ type: 'start', at: 1 }));
+  s.setPaused(true);
+  assert.deepEqual([s.paused, s.runsOn, s.canAct()], [false, true, true]);
+  assert.ok(s.act({ type: 'score', score: 0, hits: { can: 0, bottle: 0, star: 0, duck: 0 } }));
+  s.setPaused(true);
+  assert.equal(s.paused, true);
+  s.close();
+});
+
 test('a rematch swaps who starts and keeps the tally', async () => {
   const s = session('local', 'tic-tac-toe');
   const { starter } = s.match;

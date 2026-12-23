@@ -8,13 +8,13 @@ export const FORMATS = {
   single: { games: 1 },
   quick5: { games: 5, strategyLimit: 1, bans: 2 },
   ten: { games: 10, bans: 2 },
+  dozen: { games: 12 },
   playlist: { games: null }, // as many as are on the list
 };
 export const PLAYLIST_MIN = 2;
 export const PLAYLIST_MAX = 12;
 
-// Bans only happen when enough games would be left, so not in a Ten until
-// all twelve games are built.
+// Bans only happen when enough games would be left.
 export const hasBans = (format, games) => !!FORMATS[format].bans && games.length - FORMATS[format].bans >= FORMATS[format].games;
 
 const WIN = 3;

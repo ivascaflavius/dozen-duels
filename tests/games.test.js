@@ -7,6 +7,7 @@ import { seededRandom, pickOne } from '../js/shell/rng.js';
 
 const OPTIONS = {
   'tic-tac-toe': [{ mode: 'vanishing' }, { mode: 'classic' }, { samePhone: true }],
+  'shooting-gallery': [{}, { samePhone: true }],
   choose: [{ available: GAMES.map((g) => g.id) }, { available: ['pig'] }],
   throw: [{ target: 1 }, { target: 2 }],
   ban: [{ games: GAMES.map((g) => g.id) }],
@@ -52,7 +53,8 @@ for (const { id } of [...GAMES, ...STEPS]) {
       { type: 'line', seat: 'host', line: 40 }, { type: 'flip', seat: 'host', card: 24 }, { type: 'roll', seat: 'host', die: 7 }, { type: 'bank', seat: 'host' },
       { type: 'choose', seat: 'host', gameId: 'nope' }, { type: 'ban', seat: 'host', gameId: 'nope' }, { type: 'disc', seat: 'host', cell: 0 },
       { type: 'move', seat: 'host', from: 40, to: 26 }, { type: 'slide', seat: 'host', from: 0, to: 1 }, { type: 'remove', seat: 'host', at: 0 }, { type: 'put', seat: 'host', to: 24 },
-      { type: 'tile', seat: 'host', tile: 28, end: 'right' }, { type: 'draw', seat: 'host' }, { type: 'throw', seat: 'host', choice: 'nope' }, { type: 'shoot', seat: 'host', cell: 3 }, { type: 'place', seat: 'host', ships: 'x' }, { type: 'place', seat: 'host', ships: [null, {}, 1, []] }]) {
+      { type: 'tile', seat: 'host', tile: 28, end: 'right' }, { type: 'draw', seat: 'host' }, { type: 'dart', seat: 'host', x: 0.5, y: 0 }, { type: 'dart', seat: 'host', x: 0, y: 2001 }, { type: 'dart', seat: 'host' },
+      { type: 'start', seat: 'host', at: -1 }, { type: 'score', seat: 'host', score: 0, hits: { can: 0, bottle: 0, star: 0, duck: 0 } }, { type: 'throw', seat: 'host', choice: 'nope' }, { type: 'shoot', seat: 'host', cell: 3 }, { type: 'place', seat: 'host', ships: 'x' }, { type: 'place', seat: 'host', ships: [null, {}, 1, []] }]) {
       assert.equal(game.reduce(state, event), state);
     }
   });

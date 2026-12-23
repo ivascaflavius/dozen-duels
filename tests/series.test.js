@@ -122,6 +122,19 @@ test('a Ten plays ten different games', () => {
   assert.ok(full > 0);
 });
 
+test('a Full Dozen plays all twelve, with no bans', () => {
+  let full = 0;
+  for (let i = 0; i < 20; i++) {
+    const { match, steps } = playMatch(i % 2 ? 'online' : 'local', `dozen${i}`, { format: 'dozen' });
+    const games = steps.filter((s) => s.kind === 'game').map((s) => s.gameId);
+    assert.ok(match.finished());
+    assert.ok(steps.every((s) => s.kind !== 'ban'));
+    assert.equal(new Set(games).size, games.length);
+    if (games.length === 12) full++;
+  }
+  assert.ok(full > 0);
+});
+
 test('a Playlist keeps its order, allows repeats and never asks anyone to choose', () => {
   const playlist = ['pig', 'pig', 'dominoes', 'reversi', 'memory-match'];
   let deciders = 0;

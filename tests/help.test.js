@@ -12,9 +12,9 @@ for (const { id } of GAMES) {
     let taps = 0;
     for (const step of demo.steps) {
       const mine = rules.activeSeats(state).includes('host');
-      assert.equal(!!step.tap, mine, 'the finger shows only your own moves');
-      if (step.tap) taps++;
-      if (step.select) continue;
+      assert.equal(!!(step.tap || step.act), mine, 'the finger shows only your own moves');
+      if (step.tap || step.act) taps++;
+      if (step.select || (step.act && !step.event)) continue;
       assert.equal(step.event.seat, mine ? 'host' : 'guest');
       const next = rules.reduce(state, step.event);
       assert.notEqual(next, state, `illegal: ${JSON.stringify(step.event)}`);

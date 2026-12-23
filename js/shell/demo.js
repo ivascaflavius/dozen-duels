@@ -6,9 +6,11 @@
 //   { tap, event }          the finger goes to `tap` (a selector) and plays it
 //   { tap, select: true }   it only picks up a piece
 //   { event }               the other player's move
+//   { act, event? }         act({ root, touch, wait }) moves the finger itself
 
 import { h, drawing } from './dom.js';
 import { T } from '../text.js';
+import { reducedMotion } from './canvas.js';
 
 const WIDTH = 340; // the board is laid out at this size, then shrunk to fit
 const HEIGHT = 430;
@@ -22,9 +24,7 @@ const names = { host: T.you, guest: T.setup.rivalDefault };
 
 const FINGER = '<svg viewBox="0 0 40 52"><path d="M15 5a4.500 4.500 0 0 1 9 0v17l9.500 2.500c3 .8 4.500 3 4 6L35 44c-.6 4-3 6-7 6H18c-3 0-5-1-6.500-3.500L3 33c-1.500-2.500 1.500-5.500 4.500-4L15 34z" fill="#fff6e4" stroke="#3f2614" stroke-width="2.500" stroke-linejoin="round"/></svg>';
 
-export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-function stage(rules, scale) {
+function stage(rules, scale, settings = {}) {
   const root = h('div', { class: 'demo-board', style: `width:${WIDTH}px;height:${HEIGHT}px;transform:scale(${scale})` });
   const box = h('div', { class: 'demo-stage', style: `width:${WIDTH * scale}px;height:${HEIGHT * scale}px`, 'aria-hidden': 'true', inert: true }, root);
   let view = null;
@@ -33,11 +33,11 @@ function stage(rules, scale) {
     root,
     reset() {
       view?.destroy();
-      view = rules.mount(root, { onMove() {}, playSound() {}, settings: {} });
+      view = rules.mount(root, { onMove() {}, playSound() {}, settings });
     },
     show(state) {
       const canAct = !rules.result(state) && rules.activeSeats(state).includes(VIEWER);
-      view.update(rules.viewFor(state, VIEWER), { canAct, names, history: [], bans: [], samePhone: false });
+      view.update(rules.viewFor(state, VIEWER), { canAct, names, history: [], bans: [], samePhone: false, online: false });
     },
     destroy() { view?.destroy(); },
   };
@@ -54,8 +54,9 @@ export function createDemo(rules, demo) {
 function stills(rules, demo) {
   const states = [demo.start(rules)];
   demo.steps.filter((step) => step.event).forEach((step) => states.push(play(rules, states.at(-1), step)));
-  const stages = [...new Set([0, Math.floor(states.length / 2), states.length - 1])].map((i) => {
-    const s = stage(rules, 0.3);
+  // A game with nothing to replay shows three moments of its own.
+  const stages = (states.length > 1 ? [...new Set([0, Math.floor(states.length / 2), states.length - 1])] : [0, 0, 0]).map((i, n) => {
+    const s = stage(rules, Math.min(0.3, (innerWidth - 60) / 1050), { still: n });
     s.reset();
     s.show(states[i]);
     return s;
@@ -79,15 +80,56 @@ function film(rules, demo) {
     finger.style.top = `${spot.top - box.top + spot.height / 2}px`;
   }
 
+  // A finger that can hold and drag, for touch games.
+  let held = null; // the element it's pressing
+  let place = { x: 0, y: 0 }; // on the screen
+  const send = (type) => held.dispatchEvent(new PointerEvent(type, { bubbles: true, isPrimary: true, pointerId: 1, clientX: place.x, clientY: place.y }));
+  const put = () => {
+    const box = s.box.getBoundingClientRect();
+    finger.style.left = `${place.x - box.left}px`;
+    finger.style.top = `${place.y - box.top}px`;
+  };
+  const touch = {
+    over: null,
+    async move(el, x, y, ms) {
+      finger.classList.add('on', 'steady');
+      touch.over = el;
+      const from = { ...place };
+      const began = performance.now();
+      for (let p = 0; p < 1 && live;) {
+        p = Math.min(1, (performance.now() - began) / ms);
+        const box = el.getBoundingClientRect();
+        const to = { x: box.left + x * box.width, y: box.top + y * box.height };
+        const eased = held ? p : p * p * (3 - 2 * p);
+        place = { x: from.x + (to.x - from.x) * eased, y: from.y + (to.y - from.y) * eased };
+        put();
+        if (held) send('pointermove');
+        if (p < 1) await wait(16);
+      }
+    },
+    down() { finger.classList.add('down'); held = touch.over; send('pointerdown'); },
+    up() { finger.classList.remove('down'); if (held) send('pointerup'); held = null; },
+  };
+
   async function run() {
     while (live) {
       s.reset();
       let state = demo.start(rules);
       s.show(state);
       finger.classList.remove('on');
+      const start = s.box.getBoundingClientRect();
+      place = { x: start.left + start.width / 2, y: start.top + start.height * 0.9 };
       await wait(FIRST_MS);
       for (const step of demo.steps) {
         if (!live) return;
+        if (step.act) {
+          await step.act({ root: s.root, touch, wait });
+          if (!live) return;
+          state = play(rules, state, step);
+          if (step.event) s.show(state);
+          await wait(demo.restMs);
+          continue;
+        }
         const target = step.tap && s.root.querySelector(step.tap);
         if (target) {
           pointAt(target);

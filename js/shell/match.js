@@ -4,7 +4,8 @@
 //
 //   single:  game
 //   quick5:  ban > choose > game > choose > ... > choose > starter > game (> decider)
-//   ten:     the same, without 'ban' while there are too few games for it
+//   ten:     the same
+//   dozen:   the same without 'ban'
 //   playlist: game > game > ... > starter > game (> decider)
 //
 // 'ban' is each player ruling out a game. 'choose' is picking the next one. 'starter' and 'decider' are Rock Paper
