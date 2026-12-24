@@ -566,7 +566,7 @@ A single game skips 4, 5 and 9. Full Dozen and Playlist skip 4, and Playlist als
 - **Quick rematch** after every match.
 - **Reactions** in online games: six faces behind the smiley next to the turn text, and on the result. They pop up by the sender's name for a few seconds, at most one every second and a half, and never touch the game or its clock. Settings can turn them off.
 
-**Ideas for later:** twist cards, one wager per match, computer characters with a boss run through all 12, unlockable themes, and more games. Shuffleboard and Penalty Shootout are first in line, followed by Bowling.
+**Ideas for later:** computer characters with a boss run through all 12, and unlockable themes. It stays at twelve games, with no more luck than they already have.
 
 ## 8. Tests
 
